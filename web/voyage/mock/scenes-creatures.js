@@ -657,11 +657,11 @@ registerMock({
   },
 });
 
-// ---- 5. Narwhal: a small pod surfacing, the leader raising its spiral tusk to the sky with a gleam running along it -----
+// ---- 5. Narwhal: a small pod surfacing, the leader spyhopping, its spiral tusk to the sky with a gleam running along it
 // Each body flexes along a spine (bend() below, every frame): a wave running back from mid-body to the flukes, which
 // whip up and down a beat behind it, the head kept steady; a slow sideways sway and a curve into each turn; the back
-// arched over the top of each surfacing and sagging through the dip below; flippers paddle and steer; a rear bends the
-// front half up to the sky.
+// arched over the top of each surfacing and sagging through the dip below; flippers paddle and steer; a rear tips the
+// head forward.
 const NARWHAL_LEN = 7;
 function makeNarwhal(api, tusk = true) {  // faces -z, about 7 long, centred
   const { THREE } = api, g = new THREE.Group(); g.rotation.order = "YXZ";  // heading, then pitch, then the bank
@@ -813,9 +813,15 @@ registerMock({
       else { const v = (c - W) / (1 - W); y = -2.7 - 0.7 * Math.sin(v * Math.PI); pitch = -0.34 * Math.cos(v * Math.PI); amp = 0.55; arch = -0.14 * Math.sin(v * Math.PI); }
       let rear = 0;
       if (n.lead && s >= 0) {
-        // The leader rears up: the front half bent up out of the water, head and tusk to the sky, held, then down
-        const w = ease((s - 0.4) / 1.6) * (1 - ease((s - 6.6) / 1.5)), r = ease((s - 1) / 2) * (1 - ease((s - 6.6) / 1.5));
-        y += (-0.6 + r * 1.2 - y) * w; pitch += (r * 0.72 + Math.sin(T * 1.1) * 0.03 - pitch) * w; amp += (0.32 - amp) * w; arch *= 1 - w; rear = r;  // treading water with the flukes to hold itself up
+        // The leader spyhops, as narwhals do: it stands up in the water nearly upright, only the head and tusk out (to
+        // about the flippers) and the rest hanging below, held up by hard strokes of the flukes. It lifts a little on
+        // each stroke and settles between them, sinks a touch as it tires, then slides back down after about three
+        // seconds. Nothing is held up out of the water unsupported.
+        const w = ease((s - 0.3) / 1.3) * (1 - ease((s - 4.6) / 1.3)), h = ease((s - 0.6) / 1.0) * (1 - ease((s - 4.4) / 1.2));
+        const bob = 0.22 * Math.sin(n.beat - 0.8) * h, sink = 0.35 * ease((s - 2) / 2.4);
+        y += (-4.6 + h * 3.2 - sink + bob - y) * w;
+        pitch += (1.2 * ease((s - 0.3) / 1.1) + Math.sin(T * 0.9) * 0.04 - pitch) * w;
+        amp += (0.45 - amp) * w; arch *= 1 - w; rear = 0.12 * h;  // the head tipped forward a touch past the upright
       }
       n.g.position.y = sea + y - 3.2 * (1 - up);
       n.g.rotation.set(pitch, yaw, n.steer * 0.5 + Math.sin(T * 0.7 + n.ph * 4) * 0.04);
@@ -826,14 +832,14 @@ registerMock({
       // The wake streak behind it while its back is out
       n.wake.position.set(n.g.position.x + Math.sin(yaw), sea + 0.08, n.g.position.z + Math.cos(yaw)); n.wake.rotation.y = yaw;
       n.wake.material.opacity += ((n.surf > 0.55 && up > 0.9 ? 0.5 * n.g.scale.x : 0) - n.wake.material.opacity) * Math.min(1, dt * 3);
-      if (n.tusk) n.tusk.material.emissiveIntensity = n.lead && s >= 0 ? 0.15 + 0.25 * ease((s - 2) / 1.5) : 0;
+      if (n.tusk) n.tusk.material.emissiveIntensity = n.lead && s >= 0 ? (0.15 + 0.25 * ease((s - 2) / 1.5)) * (1 - ease((s - 4.4) / 1)) : 0;
     }
-    // A gleam running along the leader's tusk, base to tip, and sparkles thrown off its point
-    const L = it.lead, gl = L.gleam, run = s < 2.2 ? -1 : ((s - 2.2) * 0.4) % 1;
+    // A gleam running once along the leader's tusk, base to tip, while it is up, and sparkles thrown off its point
+    const L = it.lead, gl = L.gleam, run = s < 2 || s > 4.5 ? -1 : (s - 2) * 0.4;
     gl.material.opacity = run < 0 ? 0 : Math.sin(run * Math.PI) * 0.95;
     gl.position.set(0, 0, -5.2 * run); gl.scale.setScalar(1.2 + Math.sin(run * Math.PI) * 1.4);
     const S = it.sparks, pos = S.sp.geometry.attributes.position, col = S.sp.geometry.attributes.color;
-    if (s > 2.4 && Math.random() < dt * (api.lite ? 10 : 20)) {
+    if (s > 2.4 && s < 4.4 && Math.random() < dt * (api.lite ? 10 : 20)) {
       const d = S.d[S.next]; S.next = (S.next + 1) % S.n;
       L.tusk.localToWorld(q.set(0, 0, -5.2 * Math.random() ** 0.4)); it.group.worldToLocal(q);
       d.p.copy(q); d.v.set((Math.random() - 0.5) * 0.8, 0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 0.8); d.life = 1 + Math.random();
@@ -875,10 +881,18 @@ registerMock({
         api.churn(p.x, p.z, 0.25, 1.5); if (Math.random() < 0.6) api.spray(6 * api.WET, p.x, p.z, sea, 0.9, 1.6, 0.8);
       }
     }
-    if (s > 1.4 && s < 4 && Math.random() < dt * 10) { it.lead.tusk.getWorldPosition(p); api.drip(6, p, api.seaHeight(p.x, p.z), 1.4); }  // water pouring off the raised head
-    if (!it.reared && s > 1.8) {
-      it.reared = true; it.lead.g.getWorldPosition(p); api.ring(p.x, p.z, 0.6); api.spray(50 * api.WET, p.x, p.z, api.seaHeight(p.x, p.z), 2.2, 4, 1.6);
+    if (s > 1.2 && s < 4.6 && Math.random() < dt * 10) { it.lead.tusk.getWorldPosition(p); api.drip(6, p, api.seaHeight(p.x, p.z), 1.4); }  // water pouring off the raised head
+    const head = () => it.lead.g.localToWorld(p.set(0, 0, -3));  // where its upright body comes through the surface
+    if (!it.reared && s > 1.05) {  // the head breaking the surface
+      it.reared = true; head(); api.ring(p.x, p.z, 0.6); api.spray(50 * api.WET, p.x, p.z, api.seaHeight(p.x, p.z), 1.6, 4, 1.4);
       narSfx(api, it, (k, bus) => k.play("splash", bus, { rate: 0.9, gain: 0.4 }));
+    }
+    if (s > 1.3 && s < 4.8 && (it.hopT = (it.hopT ?? 0) - dt) < 0) {  // the water heaving round it with each stroke
+      it.hopT = 0.45; head(); api.churn(p.x, p.z, 0.4, 1.8); if (Math.random() < 0.4) api.ring(p.x, p.z, 0.25);
+    }
+    if (!it.slid && s > 5.2) {  // sliding back under
+      it.slid = true; head(); api.churn(p.x, p.z, 0.6, 2.4); api.spray(24 * api.WET, p.x, p.z, api.seaHeight(p.x, p.z), 1, 2.5, 1);
+      narSfx(api, it, (k, bus) => k.play("plop", bus, { rate: 0.5, gain: 0.4 }));
     }
   },
   sfx(api, it, bus) {  // clicks and whistles under water and a shimmer as the gleam runs along the tusk (splashes and blows come with the water)
