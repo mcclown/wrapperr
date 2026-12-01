@@ -103,7 +103,8 @@ func TestOncePerTitleAndOnlyThePeriod(t *testing.T) {
 		{UserID: 0, Title: 0, Asked: s.at(5, 9), Arrived: s.at(6, 9), Show: true},   // season 1
 		{UserID: 0, Title: 0, Asked: s.at(15, 9), Arrived: s.at(16, 9), Show: true}, // season 2 of the same show
 		{UserID: 0, Title: 1, Asked: s.at(120, 9), Arrived: s.at(121, 9)},           // after the period
-		{UserID: 0, Title: -1, Asked: s.at(40, 9), Arrived: s.at(99, 9)},            // nobody's played it yet
+		{UserID: 0, Title: -1, Media: 77, Asked: s.at(40, 9), Arrived: s.at(99, 9)}, // nobody's played it yet
+		{UserID: 0, Title: -1, Media: 77, Asked: s.at(41, 9), Arrived: s.at(99, 9)}, // its next season: the same crate
 	}
 	all := creatures(buildRequests(t, s, 0, requests))
 	if len(all["supply"]) != 1 {

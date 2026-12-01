@@ -9,6 +9,7 @@ import (
 
 // Request is a Seerr request as the voyage reads it: who asked for which title, when, and when it arrived.
 type Request struct {
+	Media   int   // Seerr's media ID: the same title in Seerr, though nobody has played it yet
 	UserID  int   // the requester's Plex user ID
 	Title   int   // index into the analysis's titles; -1 when nobody on the server has played it
 	Asked   int64 // when it was requested, Unix seconds
@@ -69,7 +70,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	var flag *Creature
 	for _, q := range mine {
 		rank := o.rank[q.Title]
-		if !q.First || used[q.Title] || rank == 0 || rank > r.FlagshipTop || (flag != nil && rank >= int(flag.N)) {
+		if !q.First || q.Asked < start || used[q.Title] || rank == 0 || rank > r.FlagshipTop || (flag != nil && rank >= int(flag.N)) {
 			continue
 		}
 		others := len(o.viewers[q.Title])
@@ -89,7 +90,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	// Shared the spoils: the first request the most others watched after it was asked for
 	var spoils *Creature
 	for _, q := range mine {
-		if !q.First || used[q.Title] {
+		if !q.First || q.Asked < start || used[q.Title] {
 			continue
 		}
 		crews, hours := map[int]bool{}, 0.0
@@ -115,7 +116,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	var hunt *Creature
 	for _, q := range mine {
 		at, ok := firstWatch[q.Title]
-		if used[q.Title] || q.Arrived == 0 || !ok || at < q.Arrived || (q.Show && q.Arrived < q.Asked) {
+		if used[q.Title] || q.Asked < start || q.Arrived == 0 || !ok || at < q.Arrived || (q.Show && q.Arrived < q.Asked) {
 			continue
 		}
 		wait := float64(at-q.Arrived) / 3600
@@ -168,10 +169,15 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 		if q.Arrived == 0 || at < start {
 			continue
 		}
-		if q.Title < 0 {
+		k := q.Title // by Seerr's media for a title nobody has played yet; without either, the request is its own
+		if k < 0 && q.Media == 0 {
 			days = append(days, day(at))
-		} else if first, ok := crates[q.Title]; !ok || at < first {
-			crates[q.Title] = at
+			continue
+		} else if k < 0 {
+			k = -1 - q.Media
+		}
+		if first, ok := crates[k]; !ok || at < first {
+			crates[k] = at
 		}
 	}
 	for _, at := range crates {
