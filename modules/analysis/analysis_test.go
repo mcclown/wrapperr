@@ -115,6 +115,20 @@ func TestLocalDayAndHourPerAccount(t *testing.T) {
 	}
 }
 
+func TestEndIsLocalAndCountsPauses(t *testing.T) {
+	sydney := mustZone(t, "Australia/Sydney")
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, sydney).Unix()
+	// Started at 23:30 on 3 January, 3 hours played and 30 minutes paused: it stopped at 03:00 on the 4th
+	at := int(time.Date(2026, 1, 3, 23, 30, 0, 0, sydney).Unix())
+	play := movie(0, "A", at, 1, "", 95, 3*3600)
+	play.PausedCounter = 1800
+	a := Analyse(days(play), Options{Start: start, End: start + 7*86400, ServerZone: sydney})
+	s := a.Sessions[0]
+	if s.Pct != 95 || s.End != int64(at)+3*3600+1800 || s.Day != 2 || s.EndDay != 3 || s.EndMinute != 180 {
+		t.Fatalf("pct %d end %d day %d end day %d end minute %d, want 95, %d, 2, 3 and 180", s.Pct, s.End, s.Day, s.EndDay, s.EndMinute, int64(at)+3*3600+1800)
+	}
+}
+
 func TestDayStaysInPeriod(t *testing.T) {
 	sydney, dublin, auckland := mustZone(t, "Australia/Sydney"), mustZone(t, "Europe/Dublin"), mustZone(t, "Pacific/Auckland")
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, sydney).Unix()
