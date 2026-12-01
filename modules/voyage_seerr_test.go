@@ -43,6 +43,11 @@ func TestVoyageRequestsMatchUsersAndTitles(t *testing.T) {
 	if got[2].Title != -1 || got[2].Arrived != 0 {
 		t.Fatalf("request not in Plex: %+v", got[2])
 	}
+	// The same rating key for different titles on two servers is ambiguous: left unmatched
+	a.Titles = append(a.Titles, analysis.Title{Name: "Other", Type: "movie", Keys: []analysis.Key{{Server: "s2", RatingKey: 101}}})
+	if got := voyageRequests(requests[:1], users, a); len(got) != 1 || got[0].Title != -1 {
+		t.Fatalf("ambiguous key: %+v", got)
+	}
 	if voyageRequests(nil, users, a) != nil {
 		t.Fatal("no Seerr gave requests")
 	}

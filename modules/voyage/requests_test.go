@@ -93,6 +93,41 @@ func TestCargoSpreadsItsCratesThroughTheYear(t *testing.T) {
 	}
 }
 
+func TestOncePerTitleAndOnlyThePeriod(t *testing.T) {
+	s := newSea(show("Seasons", 1), movie("Late", 2024, 2))
+	s.a.LastDay = 100
+	s.play(0, "asker", 0, 20, 10, 45)
+	s.play(0, "asker", 0, 30, 11, 45)
+	s.play(1, "other", 0, 31, 12, 45) // not a ghost ship
+	requests := []Request{
+		{UserID: 0, Title: 0, Asked: s.at(5, 9), Arrived: s.at(6, 9), Show: true},   // season 1
+		{UserID: 0, Title: 0, Asked: s.at(15, 9), Arrived: s.at(16, 9), Show: true}, // season 2 of the same show
+		{UserID: 0, Title: 1, Asked: s.at(120, 9), Arrived: s.at(121, 9)},           // after the period
+		{UserID: 0, Title: -1, Asked: s.at(40, 9), Arrived: s.at(99, 9)},            // nobody's played it yet
+	}
+	all := creatures(buildRequests(t, s, 0, requests))
+	if len(all["supply"]) != 1 {
+		t.Fatalf("supply boats: %+v", all["supply"])
+	}
+	if c := all["cargo"]; len(c) != 1 || c[0].N != 2 || len(c[0].Days) != 2 || c[0].Days[0] != 6 || c[0].Days[1] != 30 { // an arrival after the last play sits on the voyage's last day
+		t.Fatalf("cargo hold: %+v", c)
+	}
+}
+
+func TestFlagshipLeavesATakenTitle(t *testing.T) {
+	s := newSea(show("Hit", 1))
+	for k := 0; k < 6; k++ {
+		s.play(0, "crewa", 0, 50, 100+k, 45) // six episodes in a day: Hit is the asker's kraken
+	}
+	for u := 1; u <= 4; u++ {
+		s.play(u, "crew"+string(rune('a'+u)), 0, 60, 200+u, 45)
+	}
+	all := creatures(buildRequests(t, s, 0, []Request{{UserID: 0, Title: 0, Asked: s.at(5, 9), Arrived: s.at(6, 9), Show: true}}))
+	if len(all["kraken"]) != 1 || len(all["flagship"]) != 0 {
+		t.Fatalf("kraken %+v, flagship %+v", all["kraken"], all["flagship"])
+	}
+}
+
 func TestNoRequestsNoRequestScenes(t *testing.T) {
 	s := newSea(movie("Film", 2024, 1))
 	s.play(0, "solo", 0, 3, 1, 100)

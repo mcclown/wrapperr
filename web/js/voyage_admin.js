@@ -33,7 +33,7 @@ var VOYAGE_RULES = [
       help: "A title you were first to ask for, in the server's top this many by viewers." },
     { key: 'supply_boats', label: 'Supply boats per voyage, at most', step: 1, help: "Arrivals sailed past, the ones watched most. 0 for none." },
     { key: 'sealed_days', label: 'Sealed crate: arrived and unplayed for (days)', step: 1, help: "A request that arrived this long before the crew's last play, never played." },
-    { key: 'cargo', label: 'Cargo hold: crates drawn, at most', step: 1, help: "The card still counts them all." },
+    { key: 'cargo', label: 'Cargo hold: crates drawn, at most', step: 1, help: "Up to 34, as many as the deck holds. The card still counts them all." },
 ];
 
 var VOYAGE_KINDS = {

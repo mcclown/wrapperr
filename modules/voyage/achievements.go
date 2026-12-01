@@ -86,7 +86,7 @@ var ruleRanges = []struct {
 	{"flagship_top", 1, 100, func(r *Rules) float64 { return float64(r.FlagshipTop) }, func(r *Rules, v float64) { r.FlagshipTop = int(v) }},
 	{"supply_boats", 0, 20, func(r *Rules) float64 { return float64(r.SupplyBoats) }, func(r *Rules, v float64) { r.SupplyBoats = int(v) }},
 	{"sealed_days", 1, 366, func(r *Rules) float64 { return float64(r.SealedDays) }, func(r *Rules, v float64) { r.SealedDays = int(v) }},
-	{"cargo", 1, 60, func(r *Rules) float64 { return float64(r.Cargo) }, func(r *Rules, v float64) { r.Cargo = int(v) }},
+	{"cargo", 1, 34, func(r *Rules) float64 { return float64(r.Cargo) }, func(r *Rules, v float64) { r.Cargo = int(v) }},
 }
 
 // Problem is the first rule out of its range, as a message for the admin, or "" when they're all fine.
