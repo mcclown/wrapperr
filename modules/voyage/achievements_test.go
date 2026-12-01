@@ -106,6 +106,20 @@ func TestNarwhalAndRarity(t *testing.T) {
 	}
 }
 
+func TestNoNarwhalWithoutRoomAfterItsAchievement(t *testing.T) {
+	s := newSea(show("Night Show", 1))
+	for d := 0; d < 30; d++ {
+		s.late(0, "owl", 0, d*3, 150, 95) // the midnight watch sits on the voyage's last day
+	}
+	for user := 1; user <= 4; user++ {
+		s.play(user, "crew"+string(rune('a'+user)), 0, 5, 1, 60)
+	}
+	all := creatures(s.build(t, 0, nil, Events{}))
+	if len(all["midnight"]) != 1 || len(all["narwhal"]) != 0 {
+		t.Fatalf("midnight %+v, narwhal %+v", all["midnight"], all["narwhal"])
+	}
+}
+
 func withRule(change func(*Rules)) Rules {
 	r := DefaultRules
 	change(&r)
