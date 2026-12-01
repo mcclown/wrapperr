@@ -62,10 +62,10 @@ func VoyageForUser(userID int, config models.WrapperrConfig) (voyage.Document, e
 func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) {
 	// The events file is created first, so its stamp is in the fingerprint from the start
 	files.GetVoyageEvents(voyage.DefaultEvents)
-	seerr := voyageSeerrRequests(config) // before the lock: a slow Seerr mustn't hold up every voyage
+	voyageSeerrRequests(config) // before the lock: the only wait on Seerr is its very first fetch
 	voyages.Lock()
 	defer voyages.Unlock()
-	sea, err := currentSea(config, seerr)
+	sea, err := currentSea(config, voyageSeerrCopy(config)) // the newest copy, read under the lock
 	if err != nil {
 		return builtVoyage{}, err
 	}

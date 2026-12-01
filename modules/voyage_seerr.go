@@ -16,19 +16,21 @@ import (
 // voyageSeerrTTL is how long the voyage keeps Seerr's requests before asking again
 const voyageSeerrTTL = 10 * time.Minute
 
-// voyageSeerr keeps the period's Seerr requests for the voyage's request scenes. Past voyageSeerrTTL they are
-// fetched again in the background while the kept ones are used, so a slow Seerr never holds up a voyage; only the
-// first fetch for a setting waits. A failed fetch keeps what was had before (or nothing), so a voyage is still built
-// without Seerr.
+// voyageSeerr keeps the period's Seerr requests for the voyage's request scenes. One fetch runs at a time. Once
+// there is a copy (from any settings), it is used while a fresh one is fetched in the background: when it is
+// voyageSeerrTTL old, or the settings or the period's start have changed. Only the very first fetch is waited for,
+// by everyone who asks meanwhile. A failed fetch keeps the copy there was, so a voyage is still built without Seerr.
 var voyageSeerr = struct {
 	sync.Mutex
-	at         time.Time
-	key        string // the settings they were fetched with
-	requests   []models.SeerrRequest
-	refreshing bool
+	at       time.Time
+	key      string // the settings the last fetch was for
+	requests []models.SeerrRequest
+	have     bool          // a fetch has finished (requests may still be nil, if it failed)
+	fetching chan struct{} // closed when the fetch running now finishes; nil when none is running
 }{}
 
-// voyageSeerrRequests are the period's Seerr requests, or nil when Seerr is off or can't be reached.
+// voyageSeerrRequests makes sure there is a copy of the period's Seerr requests, starting a fetch in the background
+// when it is stale and waiting only for the very first, and returns it. Nil when Seerr is off.
 func voyageSeerrRequests(config models.WrapperrConfig) []models.SeerrRequest {
 	seerr := config.SeerrConfig
 	if !seerr.SeerrEnabled {
@@ -38,35 +40,42 @@ func voyageSeerrRequests(config models.WrapperrConfig) []models.SeerrRequest {
 	key := seerr.SeerrIP + "|" + strconv.Itoa(seerr.SeerrPort) + "|" + seerr.SeerrRoot + "|" + strconv.FormatBool(seerr.SeerrHttps) + "|" +
 		strconv.FormatInt(start.Unix(), 10)
 	voyageSeerr.Lock()
-	if voyageSeerr.key == key {
-		if time.Since(voyageSeerr.at) >= voyageSeerrTTL && !voyageSeerr.refreshing {
-			voyageSeerr.refreshing = true
-			go fetchVoyageSeerr(seerr, start, key)
-		}
-		requests := voyageSeerr.requests
-		voyageSeerr.Unlock()
-		return requests
+	if (voyageSeerr.key != key || time.Since(voyageSeerr.at) >= voyageSeerrTTL) && voyageSeerr.fetching == nil {
+		done := make(chan struct{})
+		voyageSeerr.fetching = done
+		go fetchVoyageSeerr(seerr, start, key, done)
 	}
+	wait, have := voyageSeerr.fetching, voyageSeerr.have
 	voyageSeerr.Unlock()
-	return fetchVoyageSeerr(seerr, start, key)
+	if !have && wait != nil {
+		<-wait
+	}
+	return voyageSeerrCopy(config)
 }
 
-// fetchVoyageSeerr asks Seerr for the requests and keeps them under key (outside the lock while asking)
-func fetchVoyageSeerr(seerr models.SeerrConfig, start time.Time, key string) []models.SeerrRequest {
+// voyageSeerrCopy is the copy of the requests there is now, without asking Seerr. Nil when Seerr is off.
+func voyageSeerrCopy(config models.WrapperrConfig) []models.SeerrRequest {
+	if !config.SeerrConfig.SeerrEnabled {
+		return nil
+	}
+	voyageSeerr.Lock()
+	defer voyageSeerr.Unlock()
+	return voyageSeerr.requests
+}
+
+// fetchVoyageSeerr asks Seerr for the requests (outside the lock) and keeps them, then lets waiters go on
+func fetchVoyageSeerr(seerr models.SeerrConfig, start time.Time, key string, done chan struct{}) {
 	requests, err := SeerrGetRequests(seerr, start)
 	voyageSeerr.Lock()
 	defer voyageSeerr.Unlock()
-	voyageSeerr.refreshing = false
 	if err != nil {
 		log.Println("Failed to get Seerr requests for the voyage, sailing on without them. Error: " + err.Error())
-		if voyageSeerr.key != key {
-			voyageSeerr.requests = nil
-		}
 	} else {
 		voyageSeerr.requests = requests
 	}
-	voyageSeerr.at, voyageSeerr.key = time.Now(), key
-	return voyageSeerr.requests
+	// Even after a failure: it is asked again only once the copy is stale, not by every request
+	voyageSeerr.at, voyageSeerr.key, voyageSeerr.have, voyageSeerr.fetching = time.Now(), key, true, nil
+	close(done)
 }
 
 // voyageSeerrStart is when the requests the voyage reads start: the period's start (a dynamic period's to the day,
@@ -136,7 +145,7 @@ func voyageRequests(requests []models.SeerrRequest, users []models.WrapperrUser,
 				}
 			}
 		}
-		q := voyage.Request{UserID: user.UserID, Title: title, Asked: r.CreatedAt.Unix(), Show: r.Media.MediaType == "tv"}
+		q := voyage.Request{Media: r.Media.ID, UserID: user.UserID, Title: title, Asked: r.CreatedAt.Unix(), Show: r.Media.MediaType == "tv"}
 		if r.Media.MediaAddedAt != nil && (r.Media.Status == 4 || r.Media.Status == 5) {
 			q.Arrived = r.Media.MediaAddedAt.Unix()
 		}
