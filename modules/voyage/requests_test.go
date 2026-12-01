@@ -78,6 +78,19 @@ func TestSpoilsAndFlagshipGoToTheFirstRequester(t *testing.T) {
 	}
 }
 
+func TestCargoSpreadsItsCratesThroughTheYear(t *testing.T) {
+	s := newSea(movie("Film", 2024, 1))
+	s.play(0, "hoarder", 0, 300, 1, 100)
+	var requests []Request
+	for d := 0; d < 60; d++ { // sixty arrivals, one every five days
+		requests = append(requests, Request{UserID: 0, Title: -1, Asked: s.at(d*5, 8), Arrived: s.at(d*5, 9)})
+	}
+	cargo := creatures(buildRequests(t, s, 0, requests))["cargo"]
+	if len(cargo) != 1 || cargo[0].N != 60 || len(cargo[0].Days) != 30 || cargo[0].Days[0] != 5 || cargo[0].Days[29] != 295 || cargo[0].Day != 295 {
+		t.Fatalf("cargo hold: %+v", cargo)
+	}
+}
+
 func TestNoRequestsNoRequestScenes(t *testing.T) {
 	s := newSea(movie("Film", 2024, 1))
 	s.play(0, "solo", 0, 3, 1, 100)

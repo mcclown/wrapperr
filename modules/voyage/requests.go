@@ -65,10 +65,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 		if others < 2 {
 			continue
 		}
-		at := q.Asked
-		if q.Arrived > 0 {
-			at = q.Arrived
-		}
+		at := max(q.Arrived, q.Asked) // when it came, or (a show already there) when it was asked for
 		flag = &Creature{Kind: "flagship", T: ref(q.Title), Day: day(at), N: float64(rank), Of: ref(others)}
 	}
 	if flag != nil {
@@ -91,10 +88,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 		if len(crews) < r.SpoilsCrews || (spoils != nil && float64(len(crews)) <= spoils.N) {
 			continue
 		}
-		at := q.Asked
-		if q.Arrived > 0 {
-			at = q.Arrived
-		}
+		at := max(q.Arrived, q.Asked) // when it came, or (a show already there) when it was asked for
 		h := round(hours, 1)
 		spoils = &Creature{Kind: "spoils", T: ref(q.Title), Day: day(at), N: float64(len(crews)), Hours: &h}
 	}
@@ -157,7 +151,14 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	}
 	if len(days) > 0 {
 		sort.Ints(days)
-		out = append(out, Creature{Kind: "cargo", Day: days[len(days)-1], N: float64(len(days)), Days: days[:min(len(days), r.Cargo)], Tier: "ambient"})
+		drawn := days
+		if len(days) > r.Cargo { // more than are drawn: crates spread through the year, the last with the last arrival
+			drawn = make([]int, r.Cargo)
+			for i := range drawn {
+				drawn[i] = days[(i+1)*len(days)/r.Cargo-1]
+			}
+		}
+		out = append(out, Creature{Kind: "cargo", Day: days[len(days)-1], N: float64(len(days)), Days: drawn, Tier: "ambient"})
 	}
 	return out
 }
