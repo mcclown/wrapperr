@@ -33,7 +33,7 @@ var VOYAGE_RULES = [
       help: "A title you were first to ask for, in the server's top this many by viewers." },
     { key: 'supply_boats', label: 'Supply boats per voyage, at most', step: 1, help: "Arrivals sailed past, the ones watched most. 0 for none." },
     { key: 'sealed_days', label: 'Sealed crate: arrived and unplayed for (days)', step: 1, help: "A request that arrived this long before the crew's last play, never played." },
-    { key: 'cargo', label: 'Cargo hold: crates drawn, at most', step: 1, help: "The card still counts them all." },
+    { key: 'cargo', label: 'Cargo hold: crates drawn, at most', step: 1, help: "Up to 34, as many as the deck holds. The card still counts them all." },
 ];
 
 var VOYAGE_KINDS = {
@@ -181,7 +181,7 @@ function show_voyage_report(report, rules) {
     var said = !narwhal.held ? 'Nobody holds an achievement the narwhal can stand for yet.'
         : 'The rarest achievement: ' + narwhal.kinds.map(function(k) { return VOYAGE_KINDS[k] || k; }).join(', ') + ', held by ' +
           narwhal.held + (narwhal.held === 1 ? ' crew' : ' crews') + '. ' +
-          (narwhal.comes ? 'The narwhal comes to them.' : 'More than ' + rules.narwhal + ' hold it, so no narwhal this year.');
+          (narwhal.comes ? 'The narwhal comes to them.' : rules.narwhal === 0 ? 'The narwhal is turned off.' : 'More than ' + rules.narwhal + ' hold it, so no narwhal this year.');
     box.appendChild(el('p', '', said));
 
     var kinds = el('table', 'voyage-report');

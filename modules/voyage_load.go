@@ -62,9 +62,10 @@ func VoyageForUser(userID int, config models.WrapperrConfig) (voyage.Document, e
 func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) {
 	// The events file is created first, so its stamp is in the fingerprint from the start
 	files.GetVoyageEvents(voyage.DefaultEvents)
+	seerr := voyageSeerrRequests(config) // before the lock: a slow Seerr mustn't hold up every voyage
 	voyages.Lock()
 	defer voyages.Unlock()
-	sea, err := currentSea(config)
+	sea, err := currentSea(config, seerr)
 	if err != nil {
 		return builtVoyage{}, err
 	}
@@ -102,8 +103,8 @@ func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (bu
 
 // currentSea is what voyages are built from, read again if anything it comes from has changed. The caller holds
 // voyages' lock, so requests can't overwrite each other's newer state with an older fingerprint.
-func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
-	fingerprint, users, err := voyageFingerprint(config)
+func currentSea(config models.WrapperrConfig, seerr []models.SeerrRequest) (*voyageSources, error) {
+	fingerprint, users, err := voyageFingerprint(config, seerr)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +127,7 @@ func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
 			}
 		}
 		rules := VoyageRules()
-		requests := voyageRequests(voyageSeerrRequests(config), users, a)
+		requests := voyageRequests(seerr, users, a)
 		fleet := voyage.NewFleet(a, func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
 			return TitleMetadata(metadata, title)
 		}, inactive, rules, requests)
@@ -179,7 +180,7 @@ func voyageImageBase(config models.WrapperrConfig) string {
 // voyageFingerprint changes whenever anything voyages are built from does: the play cache's contents, the Plex
 // metadata, the events, the settings, each account's time zone and whether it is ignored or active, and for a
 // dynamic period, the day in Wrapperr's time zone. It also returns the users it read.
-func voyageFingerprint(config models.WrapperrConfig) (string, []models.WrapperrUser, error) {
+func voyageFingerprint(config models.WrapperrConfig, seerr []models.SeerrRequest) (string, []models.WrapperrUser, error) {
 	digest, err := files.CacheDigest()
 	if err != nil {
 		return "", nil, errors.New("Failed to read the play cache.")
@@ -201,6 +202,6 @@ func voyageFingerprint(config models.WrapperrConfig) (string, []models.WrapperrU
 		}
 		day = time.Now().In(zone).Format("2006-01-02")
 	}
-	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day, seerrDigest(voyageSeerrRequests(config)),
+	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day, seerrDigest(seerr),
 		voyageImageBase(config), strconv.FormatBool(config.WrapperrCustomize.EnablePosters)}, "|"), users, nil
 }

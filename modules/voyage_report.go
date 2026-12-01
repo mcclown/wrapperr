@@ -41,9 +41,10 @@ type VoyageReportVoyage struct {
 // in force.
 func GetVoyageReport(config models.WrapperrConfig) (voyage.Rules, VoyageReport, error) {
 	files.GetVoyageEvents(voyage.DefaultEvents)
+	seerr := voyageSeerrRequests(config)
 	voyages.Lock()
 	defer voyages.Unlock()
-	sea, err := currentSea(config)
+	sea, err := currentSea(config, seerr)
 	if err != nil {
 		return voyage.Rules{}, VoyageReport{}, err
 	}

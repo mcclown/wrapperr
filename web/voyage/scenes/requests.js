@@ -897,7 +897,9 @@ function cargoHold(n, mockOnly) {
     },
     build(api, it) {
       const T = api.THREE, deck = onShip(api, it), size = 0.95;
-      const days = it.c.days?.length ? it.c.days : Array.from({ length: it.c.n || 0 }, () => 0), count = Math.min(days.length, HOLD.length);
+      let days = it.c.days?.length ? it.c.days : Array.from({ length: it.c.n || 0 }, () => 0);
+      if (days.length > HOLD.length) days = Array.from({ length: HOLD.length }, (_, i) => days[Math.floor((i + 1) * days.length / HOLD.length) - 1]);  // spread, the last with the last
+      const count = days.length;
       it.days = days; it.crates = [];
       HOLD.slice(0, count).forEach(([x, z, lv, dy], i) => {
         const c = crate(api, size, null, { top: lv === 2 || count <= 10, side: true, lashed: false });

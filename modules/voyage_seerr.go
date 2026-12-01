@@ -16,13 +16,16 @@ import (
 // voyageSeerrTTL is how long the voyage keeps Seerr's requests before asking again
 const voyageSeerrTTL = 10 * time.Minute
 
-// voyageSeerr keeps the period's Seerr requests for the voyage's request scenes, fetched at most every
-// voyageSeerrTTL. A failed fetch keeps what was had before (or nothing), so a voyage is still built without Seerr.
+// voyageSeerr keeps the period's Seerr requests for the voyage's request scenes. Past voyageSeerrTTL they are
+// fetched again in the background while the kept ones are used, so a slow Seerr never holds up a voyage; only the
+// first fetch for a setting waits. A failed fetch keeps what was had before (or nothing), so a voyage is still built
+// without Seerr.
 var voyageSeerr = struct {
 	sync.Mutex
-	at       time.Time
-	key      string // the settings they were fetched with
-	requests []models.SeerrRequest
+	at         time.Time
+	key        string // the settings they were fetched with
+	requests   []models.SeerrRequest
+	refreshing bool
 }{}
 
 // voyageSeerrRequests are the period's Seerr requests, or nil when Seerr is off or can't be reached.
@@ -35,11 +38,25 @@ func voyageSeerrRequests(config models.WrapperrConfig) []models.SeerrRequest {
 	key := seerr.SeerrIP + "|" + strconv.Itoa(seerr.SeerrPort) + "|" + seerr.SeerrRoot + "|" + strconv.FormatBool(seerr.SeerrHttps) + "|" +
 		strconv.FormatInt(start.Unix(), 10)
 	voyageSeerr.Lock()
-	defer voyageSeerr.Unlock()
-	if voyageSeerr.key == key && time.Since(voyageSeerr.at) < voyageSeerrTTL {
-		return voyageSeerr.requests
+	if voyageSeerr.key == key {
+		if time.Since(voyageSeerr.at) >= voyageSeerrTTL && !voyageSeerr.refreshing {
+			voyageSeerr.refreshing = true
+			go fetchVoyageSeerr(seerr, start, key)
+		}
+		requests := voyageSeerr.requests
+		voyageSeerr.Unlock()
+		return requests
 	}
+	voyageSeerr.Unlock()
+	return fetchVoyageSeerr(seerr, start, key)
+}
+
+// fetchVoyageSeerr asks Seerr for the requests and keeps them under key (outside the lock while asking)
+func fetchVoyageSeerr(seerr models.SeerrConfig, start time.Time, key string) []models.SeerrRequest {
 	requests, err := SeerrGetRequests(seerr, start)
+	voyageSeerr.Lock()
+	defer voyageSeerr.Unlock()
+	voyageSeerr.refreshing = false
 	if err != nil {
 		log.Println("Failed to get Seerr requests for the voyage, sailing on without them. Error: " + err.Error())
 		if voyageSeerr.key != key {
@@ -88,11 +105,15 @@ func voyageRequests(requests []models.SeerrRequest, users []models.WrapperrUser,
 	if requests == nil {
 		return nil
 	}
+	// Seerr's rating key is one Plex server's, and keys are numbered per server: a key standing for different titles
+	// on different servers is ambiguous, and left unmatched
 	byKey := map[int]int{}
 	for i, t := range a.Titles {
 		for _, k := range t.Keys {
-			if _, ok := byKey[k.RatingKey]; !ok {
+			if j, ok := byKey[k.RatingKey]; !ok {
 				byKey[k.RatingKey] = i
+			} else if j != i {
+				byKey[k.RatingKey] = -1
 			}
 		}
 	}
@@ -110,7 +131,7 @@ func voyageRequests(requests []models.SeerrRequest, users []models.WrapperrUser,
 		title := -1
 		if r.Media.RatingKey != nil {
 			if key, err := strconv.Atoi(*r.Media.RatingKey); err == nil {
-				if t, ok := byKey[key]; ok {
+				if t, ok := byKey[key]; ok && t >= 0 {
 					title = t
 				}
 			}

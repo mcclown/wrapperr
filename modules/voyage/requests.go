@@ -41,9 +41,19 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 			firstWatch[s.Title] = s.Start
 		}
 	}
-	var mine []Request
+	// Only the account's requests made in the period, and what arrived in it (a request after its end, or an
+	// arrival, belongs to the next one)
+	end := start + int64(a.LastDay+1)*86400
+	var own, mine []Request
 	for _, q := range requests {
-		if q.UserID == user && q.Title >= 0 {
+		if q.UserID != user || q.Asked >= end {
+			continue
+		}
+		if q.Arrived >= end {
+			q.Arrived = 0
+		}
+		own = append(own, q)
+		if q.Title >= 0 {
 			mine = append(mine, q)
 		}
 	}
@@ -59,7 +69,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	var flag *Creature
 	for _, q := range mine {
 		rank := o.rank[q.Title]
-		if !q.First || rank == 0 || rank > r.FlagshipTop || (flag != nil && rank >= int(flag.N)) {
+		if !q.First || used[q.Title] || rank == 0 || rank > r.FlagshipTop || (flag != nil && rank >= int(flag.N)) {
 			continue
 		}
 		others := len(o.viewers[q.Title])
@@ -122,9 +132,11 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	// Supply boats: the arrivals watched most, past those above (not a show already there before it was asked for: its
 	// arrival time is its first season's, so when the asked-for season came is unknown)
 	var boats []Request
+	boated := map[int]bool{} // one boat a title, though it was asked for more than once (seasons, 4K)
 	for _, q := range mine {
-		if q.Arrived > 0 && q.Arrived >= q.Asked && !used[q.Title] && minutes[q.Title] > 0 && q.Arrived >= start {
+		if q.Arrived > 0 && q.Arrived >= q.Asked && !used[q.Title] && !boated[q.Title] && minutes[q.Title] > 0 && q.Arrived >= start {
 			boats = append(boats, q)
+			boated[q.Title] = true
 		}
 	}
 	sort.SliceStable(boats, func(i, j int) bool { return minutes[boats[i].Title] > minutes[boats[j].Title] })
@@ -147,11 +159,23 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	}
 	// The cargo hold: a crate on deck for every request that arrived, each from its day (a show that was there before
 	// it was asked for, from the asking); its card comes with the last
+	// One crate a title, from its first arrival, though it was asked for more than once (seasons, 4K); a request
+	// with no title on the server yet is its own
+	crates := map[int]int64{}
 	var days []int
-	for _, q := range requests {
-		if q.UserID == user && q.Arrived > 0 && max(q.Arrived, q.Asked) >= start {
-			days = append(days, day(max(q.Arrived, q.Asked)))
+	for _, q := range own {
+		at := max(q.Arrived, q.Asked)
+		if q.Arrived == 0 || at < start {
+			continue
 		}
+		if q.Title < 0 {
+			days = append(days, day(at))
+		} else if first, ok := crates[q.Title]; !ok || at < first {
+			crates[q.Title] = at
+		}
+	}
+	for _, at := range crates {
+		days = append(days, day(at))
 	}
 	if len(days) > 0 {
 		sort.Ints(days)
