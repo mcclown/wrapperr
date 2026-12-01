@@ -6,7 +6,9 @@ const borrow = i => OWN.length ? OWN[i % OWN.length] : [null, "A requested title
 const POSTER = { martian: borrow(0), spidey: borrow(1), knight: borrow(2), housemaid: borrow(3), wolves: borrow(4) };
 const LABELS = Array.from({ length: 10 }, (_, i) => borrow(i)[0]);
 const DECK = 1.45, QDECK = 3.25;  // the main and quarter decks' heights in the ship's frame
-const QD_SLOT = s => [s * 1.72, QDECK, 8.0];  // the quarterdeck's aft corner: where the chase shot sees a crate on deck
+// The quarterdeck's aft corner: where the chase shot sees a crate on deck. Its bulwarks' inner faces are at x 2.34 and
+// z 8.0 (the transom), so a crate a metre across, turned a little, stands clear of both
+const QD_SLOT = s => [s * 1.7, QDECK, 7.42];
 
 // ---- Shared pieces ------------------------------------------------------------------------------------------------
 const texs = new Map();
@@ -853,7 +855,7 @@ registerMock({
 // ---- 5. Cargo hold: a crate on deck for each request delivered this year -----------------------------------------
 // Stacked against the bulwarks of the main deck, forward of the quarterdeck, so the captain and the crew-shot
 // cameras (aft, on the quarterdeck, and at the bow) stay clear
-const HOLD = [[1.72, 8.0, 0, QDECK], [-1.72, 8.0, 0, QDECK], [1.72, 7.0, 0, QDECK], [-1.72, 7.0, 0, QDECK]];  // [x, z, level, deck] in the ship's frame, in order
+const HOLD = [[1.7, 7.42, 0, QDECK], [-1.7, 7.42, 0, QDECK], [1.7, 6.45, 0, QDECK], [-1.7, 6.45, 0, QDECK]];  // [x, z, level, deck] in the ship's frame, in order
 for (const lv of [0, 1, 2]) for (const z of [-3.4, -2.3, 2.5, 3.4, -1.2]) for (const x of [1.35, -1.35]) HOLD.push([x - Math.sign(x) * lv * 0.06, z, lv, DECK]);
 function cargoHold(n) {
   return {
