@@ -659,7 +659,9 @@ registerMock({
 
 // ---- 5. Narwhal: a small pod surfacing, the leader raising its spiral tusk to the sky with a gleam running along it -----
 // Each body flexes along a spine (bend() below, every frame): a wave running back from mid-body to the flukes, which
-// beat up and down, the head kept steady; flippers paddle and steer; a rear bends the front half up to the sky.
+// whip up and down a beat behind it, the head kept steady; a slow sideways sway and a curve into each turn; the back
+// arched over the top of each surfacing and sagging through the dip below; flippers paddle and steer; a rear bends the
+// front half up to the sky.
 const NARWHAL_LEN = 7;
 function makeNarwhal(api, tusk = true) {  // faces -z, about 7 long, centred
   const { THREE } = api, g = new THREE.Group(); g.rotation.order = "YXZ";  // heading, then pitch, then the bank
@@ -705,7 +707,7 @@ function makeNarwhal(api, tusk = true) {  // faces -z, about 7 long, centred
     return { pivot, sd };
   });
   const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0x111111, roughness: 0.1, clearcoat: 1 }));
-  const eyes = [-1, 1].map(sd => { const e = eye.clone(); e.position.set(sd * 0.82, 0.1, -2.75); g.add(e); return e; });
+  const eyes = [-1, 1].map(sd => { const e = eye.clone(); e.position.set(sd * 0.82, 0.1, -2.75); e.userData.x = sd * 0.82; g.add(e); return e; });
   let t = null, gleam = null;
   if (tusk) {
     // The tusk: a long cone with a helical groove (diagonal stripes wrapped round it), out of the left of the upper lip
@@ -729,32 +731,43 @@ function makeNarwhal(api, tusk = true) {  // faces -z, about 7 long, centred
   wake.scale.set(2.2, 1, 10);
   return { g, body, base: Float32Array.from(pv.array), fluke, flippers, eyes, tusk: t, gleam, wake, beat: Math.random() * 6 };
 }
-// The spine's height at u (0 the snout, 1 the tail stock) in the narwhal's frame: the swimming wave, strongest aft, and
-// the rear's curve (the head and front half lifted, the tail hanging)
-function spineY(u, beat, amp, rear) {
-  const env = 0.06 + 0.94 * ease((u - 0.2) / 0.8);
-  return amp * env * Math.sin(beat - 2.4 * u) + rear * (1.5 * (1 - u) * (1 - u) - 0.5 * u * u);
+// The spine at u (0 the snout, 1 the tail stock) in the narwhal's frame. Up and down: the swimming wave, small at the
+// head and growing to the tail, a whip and not a wag; the arch (positive humps the back over the top of a surfacing,
+// negative sags it as it curves down and up again under water); and the rear's curve (the front half lifted, the tail
+// hanging). Sideways: a slow, small sway, and the body curved into a turn (steer).
+function spineY(u, beat, amp, rear, arch) {
+  const env = 0.04 + 0.96 * ease((u - 0.15) / 0.85) ** 1.4;
+  return amp * env * Math.sin(beat - 2.6 * u) + rear * (1.5 * (1 - u) * (1 - u) - 0.5 * u * u) - arch * (4 * (u - 0.5) ** 2 - 1 / 3) * 1.3;
 }
-function spineAt(u, beat, amp, rear) {  // [height, pitch] (positive pitch is nose up)
-  const e = 0.02, y = spineY(u, beat, amp, rear);
-  return [y, Math.atan(((spineY(u + e, beat, amp, rear) - spineY(u - e, beat, amp, rear)) / (2 * e)) / NARWHAL_LEN)];
+function spineX(u, beat, lat, steer) {
+  return lat * (0.25 + 0.75 * u * u) * Math.sin(beat * 0.5 - 2.2 * u) + steer * 2.2 * ((u - 0.5) ** 2 - 1 / 12);
 }
-function bend(n, amp, rear) {  // flex the body, then hang the flukes, flippers, eyes and tusk on the spine
+function spineAt(u, n, amp, rear, arch) {  // [height, pitch (positive is nose up), sideways, yaw slope]
+  const e = 0.02, b = n.beat, y = spineY(u, b, amp, rear, arch), x = spineX(u, b, n.lat, n.steer);
+  return [y, Math.atan(((spineY(u + e, b, amp, rear, arch) - spineY(u - e, b, amp, rear, arch)) / (2 * e)) / NARWHAL_LEN),
+    x, Math.atan(((spineX(u + e, b, n.lat, n.steer) - spineX(u - e, b, n.lat, n.steer)) / (2 * e)) / NARWHAL_LEN)];
+}
+function bend(n, amp, rear, arch = 0) {  // flex the body, then hang the flukes, flippers, eyes and tusk on the spine
   const a = n.body.geometry.attributes.position, B = n.base, L = NARWHAL_LEN;
   for (let k = 0; k < a.count; k++) {
-    const x = B[k * 3], y = B[k * 3 + 1], z = B[k * 3 + 2], [c, th] = spineAt(THREE_clamp(z / L + 0.5, 0, 1), n.beat, amp, rear);
-    a.setXYZ(k, x, c + y * Math.cos(th), z + y * Math.sin(th));
+    const x = B[k * 3], y = B[k * 3 + 1], z = B[k * 3 + 2], [c, th, sx, ps] = spineAt(THREE_clamp(z / L + 0.5, 0, 1), n, amp, rear, arch);
+    a.setXYZ(k, sx + x * Math.cos(ps), c + y * Math.cos(th), z + y * Math.sin(th) - x * Math.sin(ps));
   }
   a.needsUpdate = true; n.body.geometry.computeVertexNormals();
-  const [fy, ft] = spineAt(0.99, n.beat, amp, rear);
-  n.fluke.position.y = fy; n.fluke.rotation.x = ft - amp * 1.4 * Math.cos(n.beat - 2.4 - 0.5);  // the flukes lag the stock: a beat, not a hinge
-  const [py, pt] = spineAt(0.21, n.beat, amp, rear);
-  for (const f of n.flippers) {  // paddling, and the outer one dipped into a turn
-    f.pivot.position.y = py - 0.38; f.pivot.rotation.x = pt + 0.25 * Math.sin(n.beat * 0.5 + f.sd) + n.steer * f.sd * 0.6;
-    f.pivot.rotation.z = f.sd * (-0.35 + 0.22 * Math.sin(n.beat * 0.5 + 1.2 + f.sd * 0.4));
+  // The flukes lag the stock by a quarter beat and bend further, so they whip through each stroke
+  const [fy, ft, fx, fs] = spineAt(0.99, n, amp, rear, arch);
+  n.fluke.position.set(fx, fy, 3.4); n.fluke.rotation.set(ft - amp * 2.2 * Math.cos(n.beat - 2.6 - 0.7), -fs, 0);
+  const [py, pt, px] = spineAt(0.21, n, amp, rear, arch);
+  for (const f of n.flippers) {  // paddling in time with the beat, tucked in on the fast strokes, the inner one dipped into a turn
+    f.pivot.position.set(f.sd * 0.9 + px, py - 0.38, -2);
+    f.pivot.rotation.x = pt + 0.3 * Math.sin(n.beat * 0.5 + f.sd) + n.steer * f.sd * 0.6;
+    f.pivot.rotation.z = f.sd * (-0.35 + 0.25 * Math.sin(n.beat * 0.5 + 1.2 + f.sd * 0.4) - 0.15 * amp);
   }
-  const [ey] = spineAt(0.11, n.beat, amp, rear); for (const e of n.eyes) e.position.y = ey + 0.1;
-  if (n.tusk) { const [ty, tt] = spineAt(0.01, n.beat, amp, rear); n.tusk.position.y = ty + 0.05; n.tusk.rotation.x = 0.04 - tt; }  // tt is the slope (nose up is negative), so the tusk lifts with the head
+  const [ey, , ex] = spineAt(0.11, n, amp, rear, arch); for (const e of n.eyes) e.position.set(e.userData.x + ex, ey + 0.1, -2.75);
+  if (n.tusk) {  // tt is the slope (nose up is negative), so the tusk lifts with the head, and swings with its sway
+    const [ty, tt, tx, ts] = spineAt(0.01, n, amp, rear, arch);
+    n.tusk.position.set(-0.22 + tx, ty + 0.05, -3.4); n.tusk.rotation.set(0.04 - tt, -ts, 0);
+  }
 }
 // Narwhal sounds, only while its shot is running
 const narSfx = (api, it, f) => { if (api.sfx.live() && api.shot.it === it && api.sfx.bus) f(api.sfx, api.sfx.bus); };
@@ -767,7 +780,7 @@ registerMock({
     // [out, back, cycle phase, has a tusk]; each swims its own surfacing cycle, at its own pace
     it.pod = [[0, 0, 0.12, true], [-5, 4, 0.55, true], [4.5, 6, 0.8, true], [1.5, 10, 0.3, false]].map(([x, z, ph, tusk], k) => {
       const n = makeNarwhal(api, tusk); n.g.scale.setScalar(k === 0 ? 1.1 : k === 3 ? 0.7 : 0.95); it.group.add(n.g, n.wake);
-      return { ...n, x, z, ph, k, rate: 0.36 + k * 0.035, steer: 0, lead: k === 0 };
+      return { ...n, x, z, ph, k, rate: 0.36 + k * 0.035, steer: 0, lat: 0, lead: k === 0 };
     });
     // Sparkles drifting off the leader's tusk
     const n = api.lite ? 24 : 48, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -793,20 +806,23 @@ registerMock({
       // Its surfacing cycle: rising nose first, the blowhole and back rolling out over the top of the arc, then the
       // back and flukes rolling under; a stretch just below, beating harder, then up again
       const c = (T * n.rate + n.ph) % 1, W = 0.48;
-      let y, pitch, amp;
-      if (c < W) { const v = c / W; y = -2.7 + 2.55 * Math.sin(v * Math.PI); pitch = 0.34 * Math.cos(v * Math.PI); amp = 0.16; }
-      else { const v = (c - W) / (1 - W); y = -2.7 - 0.7 * Math.sin(v * Math.PI); pitch = -0.34 * Math.cos(v * Math.PI); amp = 0.3; }
+      // The arch follows the path's curve: humped over the top as it rolls out and back in, sagging through the dip
+      // below, so the body bends along its way rather than tilting stiff as a plank
+      let y, pitch, amp, arch;
+      if (c < W) { const v = c / W; y = -2.7 + 2.55 * Math.sin(v * Math.PI); pitch = 0.34 * Math.cos(v * Math.PI); amp = 0.3; arch = 0.32 * Math.sin(v * Math.PI); }
+      else { const v = (c - W) / (1 - W); y = -2.7 - 0.7 * Math.sin(v * Math.PI); pitch = -0.34 * Math.cos(v * Math.PI); amp = 0.55; arch = -0.14 * Math.sin(v * Math.PI); }
       let rear = 0;
       if (n.lead && s >= 0) {
         // The leader rears up: the front half bent up out of the water, head and tusk to the sky, held, then down
         const w = ease((s - 0.4) / 1.6) * (1 - ease((s - 6.6) / 1.5)), r = ease((s - 1) / 2) * (1 - ease((s - 6.6) / 1.5));
-        y += (-0.6 + r * 1.2 - y) * w; pitch += (r * 0.72 + Math.sin(T * 1.1) * 0.03 - pitch) * w; amp += (0.14 - amp) * w; rear = r;
+        y += (-0.6 + r * 1.2 - y) * w; pitch += (r * 0.72 + Math.sin(T * 1.1) * 0.03 - pitch) * w; amp += (0.32 - amp) * w; arch *= 1 - w; rear = r;  // treading water with the flukes to hold itself up
       }
       n.g.position.y = sea + y - 3.2 * (1 - up);
       n.g.rotation.set(pitch, yaw, n.steer * 0.5 + Math.sin(T * 0.7 + n.ph * 4) * 0.04);
-      n.beat += dt * (amp > 0.2 ? 6 : 4) * (0.8 + 0.25 * fwd);  // the beat quickens as it speeds up
+      n.beat += dt * (amp > 0.4 ? 5.5 : 3.8) * (0.8 + 0.25 * fwd);  // the beat quickens as it speeds up
+      n.lat = 0.18 + 0.12 * Math.sin(T * 0.4 + n.ph * 5);
       n.surf = c < W ? Math.sin(c / W * Math.PI) : 0;
-      bend(n, amp, rear);
+      bend(n, amp, rear, arch);
       // The wake streak behind it while its back is out
       n.wake.position.set(n.g.position.x + Math.sin(yaw), sea + 0.08, n.g.position.z + Math.cos(yaw)); n.wake.rotation.y = yaw;
       n.wake.material.opacity += ((n.surf > 0.55 && up > 0.9 ? 0.5 * n.g.scale.x : 0) - n.wake.material.opacity) * Math.min(1, dt * 3);
@@ -835,7 +851,7 @@ registerMock({
     if (!it.popped && (it.emerge ?? 1) > 0.75) { it.popped = true; const L = it.lead.g.position; breach(api, it, L.x, L.z - 2, 0.7, 80, 3, 5, 2); }
     for (const n of it.pod) {
       // The blowhole: breaking the surface (a splash and foam ring), a blow a moment later, then the flukes rolling under
-      n.g.localToWorld(p.set(0, spineY(0.3, n.beat, 0.2, 0) + 1.05, -1.4)); let sea = api.seaHeight(p.x, p.z);
+      n.g.localToWorld(p.set(0, spineY(0.3, n.beat, 0.2, 0, 0) + 1.05, -1.4)); let sea = api.seaHeight(p.x, p.z);
       const out = p.y > sea - 0.05;
       if (out && !n.out && (it.emerge ?? 1) > 0.9) {
         api.churn(p.x, p.z, 0.55, 2.4); api.spray(28 * api.WET, p.x, p.z, sea, 0.9, 4.2, 1.5); n.blowAt = T + 0.12;
