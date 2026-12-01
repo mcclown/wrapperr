@@ -24,6 +24,8 @@ func TestTreasureHuntAndSupplyBoats(t *testing.T) {
 	s.play(1, "other", 2, 30, 3, 100) // someone else watched Never; the asker never did
 	s.play(0, "asker", 3, 50, 41, 45) // a later season of a show that was already on the server
 	s.play(0, "asker", 1, 200, 2, 30) // the asker's last play, long after Never arrived
+	s.play(1, "other", 0, 60, 1, 110) // others watched Quick and Slow too, so neither is a ghost ship
+	s.play(1, "other", 1, 61, 2, 100)
 	requests := []Request{
 		{UserID: 0, Title: 0, Asked: s.at(2, 9), Arrived: s.at(9, 8)},
 		{UserID: 0, Title: 1, Asked: s.at(10, 9), Arrived: s.at(17, 8)},

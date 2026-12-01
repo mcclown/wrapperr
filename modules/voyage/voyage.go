@@ -260,10 +260,20 @@ func scan(a analysis.Analysis, user int, metadata func(int) (models.PlexMetadata
 	if c := oldSalt(sessions, a, metadata, rules); c != nil {
 		milestones = append(milestones, *c)
 	}
-	milestones = append(milestones, requestScenes(user, sessions, a, o, requests, lastDay, rules)...)
 	found := sightings(marks, isMovie, o.solo(user, rows), lastDay, metadata, milestones, o.charted(user), a.First.Unix())
 	taken := map[int]bool{}
 	for _, c := range found {
+		if c.T != nil {
+			taken[*c.T] = true
+		}
+	}
+	for _, c := range requestScenes(user, sessions, a, o, requests, lastDay, taken, rules) {
+		if c.Tier == "" && cine[c.Kind] {
+			c.Tier = "cine"
+		} else if c.Tier == "" {
+			c.Tier = "loud"
+		}
+		found = append(found, c)
 		if c.T != nil {
 			taken[*c.T] = true
 		}

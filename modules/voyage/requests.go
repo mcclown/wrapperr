@@ -20,8 +20,9 @@ type Request struct {
 // requestScenes are an account's sightings from its Seerr requests, at most one per title: the flagship (a first
 // request that became one of the server's most watched), the shared spoils (a first request many others went on to
 // watch), the treasure hunt (a request watched soon after it arrived), supply boats (arrivals), the sealed crate (an
-// arrival never opened) and the cargo hold (a crate for each arrival).
-func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o others, requests []Request, lastDay int, r Rules) []Creature {
+// arrival never opened) and the cargo hold (a crate for each arrival). Titles another sighting stands for (taken)
+// are left to it.
+func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o others, requests []Request, lastDay int, taken map[int]bool, r Rules) []Creature {
 	start := a.First.Unix()
 	day := func(ts int64) int { return min(max(int((ts-start)/86400), 0), lastDay) }
 	ref := func(t int) *int { return &t }
@@ -50,6 +51,9 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 
 	var out []Creature
 	used := map[int]bool{}
+	for t := range taken {
+		used[t] = true
+	}
 	// Flagship: the best-placed first request among the server's most watched titles, followed by a fleet (two or
 	// more others)
 	var flag *Creature

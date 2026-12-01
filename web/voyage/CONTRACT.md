@@ -118,7 +118,8 @@ should try it again. Only the titles with the most hours have `art`.
 
 The request sightings come from Seerr (when it is on): the period's requests, read at most every 10 minutes, matched
 to Plex accounts (unmatched and ignored requesters are left out) and to titles by Plex rating key. Credit for the
-flagship and the spoils goes to a title's first requester only. A title has at most one request sighting. The
+flagship and the spoils goes to a title's first requester only. A request sighting never takes a title another
+sighting (the kraken's, a ghost ship's and so on) stands for, and a title has at most one of them. The
 static export reads Seerr as it runs, as the server does.
 
 Of the kraken, serpent, whales, first to chart, wrecks and ghost ships there is one per title at most, in that
