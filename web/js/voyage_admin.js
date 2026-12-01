@@ -126,6 +126,9 @@ function fill_voyage_rules(rules, defaults) {
         input.value = rules[rule.key];
         input.title = rule.help;
         var note = el('p2', '', rule.help + ' Default: ' + defaults[rule.key] + '.');
+        note.style.display = 'block';
+        note.style.fontSize = '0.8em';
+        note.style.opacity = '0.85';
         var row = el('div', 'form-group newline');
         row.appendChild(label);
         row.appendChild(input);
