@@ -32,11 +32,22 @@ type Rules struct {
 	// starting), adding up to SittingHours of play or more
 	SittingHours float64 `json:"sitting_hours"`
 	SittingGap   int     `json:"sitting_gap"`
+	// Old salt: this many films from before OldSaltBefore watched
+	OldSaltFilms  int `json:"old_salt_films"`
+	OldSaltBefore int `json:"old_salt_before"`
+	// Rare pearl: a title rated PearlRating or more by critics and audiences alike, PearlHours or more of it
+	// watched, and no more than PearlOthers others on the server watched it
+	PearlRating float64 `json:"pearl_rating"`
+	PearlHours  float64 `json:"pearl_hours"`
+	PearlOthers int     `json:"pearl_others"`
+	// Albatross: the crews (this many, ties included) with the widest range of genres watched (0 for none)
+	Albatross int `json:"albatross"`
 }
 
 // DefaultRules are the rules as tuned against the 2026 server.
 var DefaultRules = Rules{Shots: 12, RareLine: 10, Narwhal: 3, MidnightNights: 30, MidnightFrom: 2, MidnightTo: 5,
-	MidnightPct: 90, SittingHours: 10, SittingGap: 5}
+	MidnightPct: 90, SittingHours: 10, SittingGap: 5, OldSaltFilms: 3, OldSaltBefore: 1980, PearlRating: 9.5, PearlHours: 1,
+	PearlOthers: 2, Albatross: 3}
 
 // ruleRanges are each rule's allowed values, by its JSON name
 var ruleRanges = []struct {
@@ -54,6 +65,12 @@ var ruleRanges = []struct {
 	{"midnight_pct", 1, 100, func(r *Rules) float64 { return float64(r.MidnightPct) }, func(r *Rules, v float64) { r.MidnightPct = int(v) }},
 	{"sitting_hours", 1, 48, func(r *Rules) float64 { return r.SittingHours }, func(r *Rules, v float64) { r.SittingHours = v }},
 	{"sitting_gap", 0, 120, func(r *Rules) float64 { return float64(r.SittingGap) }, func(r *Rules, v float64) { r.SittingGap = int(v) }},
+	{"old_salt_films", 1, 100, func(r *Rules) float64 { return float64(r.OldSaltFilms) }, func(r *Rules, v float64) { r.OldSaltFilms = int(v) }},
+	{"old_salt_before", 1900, 2030, func(r *Rules) float64 { return float64(r.OldSaltBefore) }, func(r *Rules, v float64) { r.OldSaltBefore = int(v) }},
+	{"pearl_rating", 0, 10, func(r *Rules) float64 { return r.PearlRating }, func(r *Rules, v float64) { r.PearlRating = v }},
+	{"pearl_hours", 0, 100, func(r *Rules) float64 { return r.PearlHours }, func(r *Rules, v float64) { r.PearlHours = v }},
+	{"pearl_others", 0, 1000, func(r *Rules) float64 { return float64(r.PearlOthers) }, func(r *Rules, v float64) { r.PearlOthers = int(v) }},
+	{"albatross", 0, 100, func(r *Rules) float64 { return float64(r.Albatross) }, func(r *Rules, v float64) { r.Albatross = int(v) }},
 }
 
 // Problem is the first rule out of its range, as a message for the admin, or "" when they're all fine.
@@ -92,10 +109,13 @@ func ParseRules(raw []byte) (Rules, error) {
 }
 
 // achievement are the sightings that are achievements: a card says how few crews hold one
-var achievement = map[string]bool{"whale": true, "chart": true, "line": true, "winds": true, "midnight": true, "sitting": true}
+var achievement = map[string]bool{"whale": true, "chart": true, "line": true, "winds": true, "midnight": true, "sitting": true,
+	"oldsalt": true, "pearl": true, "albatross": true}
 
-// narwhalKinds are the achievements the narwhal can stand for (not those given to a set number of crews)
-var narwhalKinds = map[string]bool{"whale": true, "chart": true, "winds": true, "midnight": true, "sitting": true}
+// narwhalKinds are the achievements the narwhal can stand for (not those given to a set number of crews, as the
+// albatross is)
+var narwhalKinds = map[string]bool{"whale": true, "chart": true, "winds": true, "midnight": true, "sitting": true,
+	"oldsalt": true, "pearl": true}
 
 // Holder is an account holding an achievement.
 type Holder struct {
@@ -106,9 +126,10 @@ type Holder struct {
 // Fleet is what a voyage needs from everyone else's: how many crews sailed this period (active accounts with a
 // play) and which of them found each kind of sighting.
 type Fleet struct {
-	Crews   int
-	Users   []Holder            // the crews, by user ID
-	Holders map[string][]Holder // by kind, in username order
+	Crews     int
+	Users     []Holder            // the crews, by user ID
+	Holders   map[string][]Holder // by kind, in username order
+	albatross map[int]Creature    // by user ID: the crews with the widest range of genres
 }
 
 // IsAchievement reports a kind whose card says how few crews hold it.
@@ -146,6 +167,16 @@ func NewFleet(a analysis.Analysis, md func(analysis.Title) (models.PlexMetadata,
 			f.Holders[kind] = append(f.Holders[kind], Holder{user, sc.account})
 		}
 	}
+	var crews []int
+	names := map[int]string{}
+	for _, u := range f.Users {
+		crews = append(crews, u.UserID)
+		names[u.UserID] = u.Account
+	}
+	f.albatross = albatrosses(a, crews, metadata, rules)
+	for _, u := range sortedKeys(f.albatross) {
+		f.Holders["albatross"] = append(f.Holders["albatross"], Holder{u, names[u]})
+	}
 	for _, list := range f.Holders {
 		sort.Slice(list, func(i, j int) bool { return list[i].Account < list[j].Account })
 	}
@@ -173,8 +204,12 @@ func (f *Fleet) Rarest() (int, []string) {
 
 // achieve adds the narwhal and the rarity counts to an account's sightings, then holds its crew's-eye shots to
 // the rules' number, keeping the rarest.
-func achieve(found []Creature, f *Fleet, r Rules) []Creature {
+func achieve(found []Creature, user int, f *Fleet, r Rules) []Creature {
 	out := append([]Creature(nil), found...)
+	if c, ok := f.albatross[user]; ok {
+		c.Tier = "cine"
+		out = append(out, c)
+	}
 	held := func(kind string) int { return len(f.Holders[kind]) }
 	if rarest, kinds := f.Rarest(); r.Narwhal > 0 && rarest > 0 && rarest <= r.Narwhal {
 	narwhal:

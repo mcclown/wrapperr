@@ -13,7 +13,8 @@ const clock = m => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2
 const hm = m => `${Math.floor(m / 60)} h ${Math.round(m % 60)} m`;
 const titleName = (api, c) => (c.t === null || c.t === undefined ? null : api.doc.titles[c.t]?.name) || null;
 // The achievements the narwhal can stand for, as its card names them
-const RAREST = { whale: "Leviathan", chart: "First to chart it", winds: "Trade winds", midnight: "Midnight watch", sitting: "Longest sitting" };
+const RAREST = { whale: "Leviathan", chart: "First to chart it", winds: "Trade winds", midnight: "Midnight watch", sitting: "Longest sitting",
+  oldsalt: "Old salt", pearl: "Rare pearl" };
 
 // ---- 4. Midnight watch: the sea alight with plankton, sparks in the stir, then the bow wave and wake glowing -----------
 const SEA_GLOW = 0x3cffd2;

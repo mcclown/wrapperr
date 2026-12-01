@@ -4,6 +4,7 @@ import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
 import ACHIEVEMENTS from "./scenes/achievements.js";
+import META from "./scenes/meta.js";
 
 const $ = id => document.getElementById(id);
 
@@ -76,9 +77,9 @@ const MOCK = (() => {
   const q = new URLSearchParams(location.search), h = location.hash.match(/^#mock-(.+)$/);
   return { id: q.get("mock") || (h && decodeURIComponent(h[1])), day: q.get("day"), next: (q.get("next") || "").split(",").filter(Boolean), auto: q.has("auto") };
 })();
-const MOCKS = new Map(), MOCK_FILES = ["scenes-example.js", "scenes-creatures.js", "scenes-seerr.js", "scenes-end.js"];
+const MOCKS = new Map(), MOCK_FILES = ["scenes-example.js", "scenes-seerr.js", "scenes-end.js"];
 // The scenes of the sightings built as scene modules (scenes/*.js), by kind; mock mode plays each with its sample
-const SCENES = new Map(ACHIEVEMENTS.map(s => [s.kind, s]));
+const SCENES = new Map([...ACHIEVEMENTS, ...META].map(s => [s.kind, s]));
 let mockLoad = null;
 if (MOCK.id) {
   window.registerMock = m => { MOCKS.set(m.id, m); };
@@ -3065,8 +3066,9 @@ function mockCard(it) {
   const k = it.mock.card, v = x => typeof x === "function" ? x(it, mockApi) : x ?? "";
   tier(tierOf(it.c));
   $("cap_kicker").textContent = v(k.kicker);
-  $("cap_emblem").hidden = !!k.poster; $("cap_img").hidden = !k.poster;
-  if (k.poster) { $("cap_img").src = v(k.poster); $("cap_img").style.visibility = ""; }
+  const poster = v(k.poster);  // a scene's poster can be missing: its emblem stands in
+  $("cap_emblem").hidden = !!poster; $("cap_img").hidden = !poster;
+  if (poster) { $("cap_img").src = poster; $("cap_img").style.visibility = ""; }
   else $("cap_emblem").innerHTML = v(k.emblem) || "&#9875;&#xFE0E;";
   $("cap_name").textContent = v(k.title);
   $("cap_facts").textContent = v(k.facts);
@@ -3074,7 +3076,8 @@ function mockCard(it) {
 function sightingsText(cs) {
   const names = { kraken: ["kraken", "krakens"], serpent: ["sea serpent", "sea serpents"], whale: ["leviathan", "leviathans"], chart: ["island charted first", "islands charted first"],
     line: ["line crossed", "lines crossed"], winds: ["pod of dolphins", "pods of dolphins"], twin: ["viewing twin", "viewing twins"], wreck: ["wreck", "wrecks"], ghost: ["ghost ship", "ghost ships"],
-    narwhal: ["narwhal", "narwhals"], midnight: ["midnight watch", "midnight watches"], sitting: ["longest sitting", "longest sittings"] };
+    narwhal: ["narwhal", "narwhals"], midnight: ["midnight watch", "midnight watches"], sitting: ["longest sitting", "longest sittings"],
+    oldsalt: ["old salt", "old salts"], pearl: ["rare pearl", "rare pearls"], albatross: ["albatross", "albatrosses"] };
   const n = {};
   for (const c of cs) n[c.kind] = (n[c.kind] || 0) + 1;
   return Object.keys(names).filter(k => n[k]).map(k => `${n[k]} ${names[k][n[k] > 1 ? 1 : 0]}`).join(", ");

@@ -44,10 +44,10 @@ var Milestones = []float64{100, 250, 500, 1000, 2000}
 
 // cine are the sightings with a crew's-eye shot; the first wreck and the first ghost ship met get one too
 var cine = map[string]bool{"kraken": true, "serpent": true, "whale": true, "chart": true, "line": true, "winds": true, "twin": true,
-	"midnight": true, "sitting": true, "narwhal": true}
+	"midnight": true, "sitting": true, "narwhal": true, "oldsalt": true, "albatross": true}
 
 // priority is the order sightings are placed in when they would clash
-var priority = []string{"kraken", "serpent", "whale", "chart", "narwhal", "midnight", "sitting", "line", "winds", "twin", "wreck", "ghost"}
+var priority = []string{"kraken", "serpent", "whale", "chart", "narwhal", "albatross", "oldsalt", "midnight", "sitting", "line", "winds", "twin", "pearl", "wreck", "ghost"}
 
 // rank is a kind's place in priority
 func rank(kind string) int {
@@ -136,9 +136,10 @@ type Creature struct {
 	Tier string  `json:"tier"`         // "cine" (a crew's-eye shot) or "loud" (a highlighted card)
 	At   *int    `json:"at,omitempty"` // where it sits, when moved off its day to keep clear of another
 	// Held is how many crews on the server hold this achievement, when few enough do for its card to say so
-	Held  *int   `json:"held,omitempty"`
-	What  string `json:"what,omitempty"`  // the narwhal's: the kind of the rarest achievement it stands for
-	Clock *int   `json:"clock,omitempty"` // the midnight watch's latest finish, in minutes after midnight
+	Held  *int     `json:"held,omitempty"`
+	What  string   `json:"what,omitempty"`  // the narwhal's: the kind of the rarest achievement it stands for
+	Clock *int     `json:"clock,omitempty"` // the midnight watch's latest finish, in minutes after midnight
+	Score *float64 `json:"score,omitempty"` // the rare pearl's critic rating
 }
 
 // Dated is an event or an easter egg, as in the events file, with its day in the voyage.
@@ -249,7 +250,19 @@ func scan(a analysis.Analysis, user int, metadata func(int) (models.PlexMetadata
 	if c := sitting(sessions, rules); c != nil {
 		milestones = append(milestones, *c)
 	}
+	if c := oldSalt(sessions, a, metadata, rules); c != nil {
+		milestones = append(milestones, *c)
+	}
 	found := sightings(marks, isMovie, o.solo(user, rows), lastDay, metadata, milestones, o.charted(user), a.First.Unix())
+	taken := map[int]bool{}
+	for _, c := range found {
+		if c.T != nil {
+			taken[*c.T] = true
+		}
+	}
+	if c := pearl(marks, user, o, metadata, taken, rules); c != nil {
+		found = append(found, *c)
+	}
 	return scanned{account, rows, lastDay, voyage, marks, found}, true
 }
 
@@ -288,7 +301,7 @@ func Build(in Input) (Document, []Image, error) {
 		}
 	}
 
-	creatures := spaceOut(achieve(sc.found, fleet, rules), lastDay, eggDays)
+	creatures := spaceOut(achieve(sc.found, in.UserID, fleet, rules), lastDay, eggDays)
 	marks = pick(marks, isMovie)
 
 	// The titles table: those on the route and behind a creature, in title order

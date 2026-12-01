@@ -1,13 +1,26 @@
-// Mockups of the planned achievement creatures still to be built: old salt, rare pearl and the albatross, as crew's-eye
-// surprises. (The midnight watch, the narwhal and the longest sitting are real now: scenes/achievements.js, which mock
-// mode plays with sample data.) Card numbers are placeholders; counts only, never names. Contract and api: README.md.
+// The scenes of the achievements read from Plex's metadata: the old salt, the rare pearl and the albatross. Each is a
+// scene as in mock/README.md, for its creature kind, with its card drawn from the creature (it.c) and a sample for
+// mock mode. Counts only on cards, never names.
 
-import { THREE_clamp, vs, ease, shotT, settle, seaLocal, shipLocal, mat, smooth, scaleTex, glowSprite, breach, exhale } from "../scenes/common.js";
+import { THREE_clamp, vs, ease, shotT, settle, seaLocal, shipLocal, mat, smooth, scaleTex, glowSprite, breach, exhale } from "./common.js";
+
+const SCENES = [];
+const registerScene = scene => SCENES.push(scene);
+export default SCENES;
+
+const titleOf = (api, c) => (c.t === null || c.t === undefined ? null : api.doc.titles[c.t]) || null;
+const crews = n => `${n} other ${n === 1 ? "crew" : "crews"}`;
 
 // ---- 1. Old salt: an ancient sea turtle, barnacled and mossy, trailing weed --------------------------------------
-registerMock({
-  id: "old-salt", title: "Old salt (ancient sea turtle)", tier: "cine",
-  card: { kicker: "Achievement · Old salt", title: "An old salt", facts: "7 films from before 1970 · the oldest from 1939", emblem: "7<small>old films</small>" },
+registerScene({
+  kind: "oldsalt", id: "old-salt", title: "Old salt (ancient sea turtle)", tier: "cine",
+  sample: { n: 7, of: 1980, t: 0, held: 5 },
+  card: {
+    kicker: "Achievement · Old salt",
+    title: (it, api) => { const t = titleOf(api, it.c); return t ? t.name + (t.year ? ` (${t.year})` : "") : "An old salt"; },
+    emblem: it => `${it.c.n}<small>old films</small>`,
+    facts: (it, api) => `${it.c.n} films from before ${it.c.of}` + (titleOf(api, it.c)?.year ? ` · the oldest from ${titleOf(api, it.c).year}` : ""),
+  },
   off: 24, part: 0.3, stirR: 12, look: -3.2,
   build(api, it) {
     const { THREE } = api, body = new THREE.Group(), t = new THREE.Group();  // body moves and pitches; t is the turtle
@@ -194,9 +207,16 @@ registerMock({
 // ---- 2. Rare pearl: a giant clam on a reef in the shallows, opening on a glowing pearl -----------------------------
 // Clams don't float: the reef is on the sea bed and in plain sight all along (hidden: false, no rise), the closed clam
 // just part of it; the surprise is it opening on the pearl in the shot
-registerMock({
-  id: "rare-pearl", title: "Rare pearl (giant clam)", tier: "cine",
-  card: { kicker: "Achievement · Rare pearl", title: "A rare pearl", facts: "Rated 9.1 · only 2 other crews on the server saw it", emblem: "9.1<small>rating</small>" },
+registerScene({
+  kind: "pearl", id: "rare-pearl", title: "Rare pearl (giant clam)", tier: "loud",
+  sample: { n: 9.7, score: 9.6, of: 2, t: 0, held: 9 },
+  card: {
+    kicker: "Achievement · Rare pearl",
+    title: (it, api) => titleOf(api, it.c)?.name || "A rare pearl",
+    poster: (it, api) => { const p = titleOf(api, it.c)?.poster; return p ? api.doc.imageBase + p : ""; },
+    emblem: it => `${it.c.n}<small>rating</small>`,
+    facts: it => `Rated ${it.c.score} by critics and ${it.c.n} by audiences · ` + (it.c.of ? `only ${crews(it.c.of)} on YarrFlix saw it` : "nobody else on YarrFlix saw it"),
+  },
   off: 22, look: -3.6, hidden: false,
   build(api, it) {
     const { THREE } = api, reef = new THREE.Group(); it.group.add(reef); it.reef = reef;
@@ -263,9 +283,10 @@ registerMock({
     it.clam = clam; it.hinge = hinge; it.pearl = pearl; it.glow = glow; it.halo = halo; it.head = clam;
   },
   onShot(api, it) { it.t0 = api.time; },
-  animate(api, it, dt) {
+  animate(api, it, dt, dd) {
     settle(api, it, 0.15);
-    const T = api.time, s = shotT(api, it);
+    // With a shot it opens in the shot; sailed past (as a highlighted card) it opens over the day before the ship is by
+    const T = api.time, s = it.c.tier === "cine" ? shotT(api, it) : (dd + 1.4) * 4;
     const open = s < 0 ? 0 : ease((s - 1.4) / 3), shine = s < 0 ? 0 : ease((s - 2.4) / 2.4);
     it.hinge.rotation.x = 0.95 * open + Math.sin(T * 1.3) * 0.03 * open;  // the front lip lifts
     const pulse = 0.75 + 0.25 * Math.sin(T * 2.2);
@@ -352,9 +373,14 @@ function albLoop(api, it, th, out) {
   return out.copy(it.shipO).addScaledVector(it.shipR, x).addScaledVector(it.shipA, z);
 }
 const albH = th => ALB.LO + (ALB.HI - ALB.LO) * (0.5 + 0.5 * Math.cos(th));  // high at the aft turn, low at the forward one
-registerMock({
-  id: "albatross", title: "Albatross (soaring round the mast)", tier: "cine",
-  card: { kicker: "Achievement · Albatross", title: "The albatross", facts: "Every genre on the server: 23 of 23 · or 12 in one month", emblem: "23<small>genres</small>" },
+registerScene({
+  kind: "albatross", id: "albatross", title: "Albatross (soaring round the mast)", tier: "cine",
+  sample: { n: 24, of: 31, held: 3 },
+  card: {
+    kicker: "Achievement · Albatross", title: "The albatross",
+    emblem: it => `${it.c.n}<small>genres</small>`,
+    facts: it => `${it.c.n} genres of the ${it.c.of} watched on YarrFlix · among the widest ranges on the server`,
+  },
   off: 30, part: 0.4, stirR: 7, look: -4, ahead: 4,
   build(api, it) {
     const { THREE } = api, a = makeAlbatross(api), V3 = () => new THREE.Vector3();
