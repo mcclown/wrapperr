@@ -43,10 +43,21 @@ const (
 var Milestones = []float64{100, 250, 500, 1000, 2000}
 
 // cine are the sightings with a crew's-eye shot; the first wreck and the first ghost ship met get one too
-var cine = map[string]bool{"kraken": true, "serpent": true, "whale": true, "chart": true, "line": true, "winds": true, "twin": true}
+var cine = map[string]bool{"kraken": true, "serpent": true, "whale": true, "chart": true, "line": true, "winds": true, "twin": true,
+	"midnight": true, "sitting": true, "narwhal": true}
 
 // priority is the order sightings are placed in when they would clash
-var priority = []string{"kraken", "serpent", "whale", "chart", "line", "winds", "twin", "wreck", "ghost"}
+var priority = []string{"kraken", "serpent", "whale", "chart", "narwhal", "midnight", "sitting", "line", "winds", "twin", "wreck", "ghost"}
+
+// rank is a kind's place in priority
+func rank(kind string) int {
+	for i, k := range priority {
+		if k == kind {
+			return i
+		}
+	}
+	return len(priority)
+}
 
 // clearDays keeps sightings apart at sea, by how many of the two have a crew's-eye shot; eggClear keeps them off an
 // easter egg, by whether the sighting has one
@@ -72,6 +83,7 @@ type Document struct {
 	Voyages   []Voyage `json:"voyages"`
 	Events    []Dated  `json:"events"`
 	Eggs      []Dated  `json:"eggs"`
+	Crews     int      `json:"crews"` // how many crews (active accounts with a play) sailed this period, for the rarity counts
 }
 
 // Title is a title on the route or behind a creature.
@@ -123,6 +135,10 @@ type Creature struct {
 	Pct  *int    `json:"pct,omitempty"`
 	Tier string  `json:"tier"`         // "cine" (a crew's-eye shot) or "loud" (a highlighted card)
 	At   *int    `json:"at,omitempty"` // where it sits, when moved off its day to keep clear of another
+	// Held is how many crews on the server hold this achievement, when few enough do for its card to say so
+	Held  *int   `json:"held,omitempty"`
+	What  string `json:"what,omitempty"`  // the narwhal's: the kind of the rarest achievement it stands for
+	Clock *int   `json:"clock,omitempty"` // the midnight watch's latest finish, in minutes after midnight
 }
 
 // Dated is an event or an easter egg, as in the events file, with its day in the voyage.
@@ -159,7 +175,11 @@ type Input struct {
 	Inactive  map[int]bool // accounts no longer on the server, which can't be anyone's twin
 	Generated time.Time
 	ImageBase string
-	Images    bool // posters are enabled
+	Images    bool  // posters are enabled
+	Rules     Rules // the zero value means DefaultRules
+	// Fleet is everyone's sightings (NewFleet), shared by every voyage built from the same analysis; nil scans the
+	// server for this one voyage
+	Fleet *Fleet
 }
 
 // row is one of the account's sessions
@@ -169,46 +189,88 @@ type row struct {
 	watched               bool
 }
 
-// Build builds one account's voyage, and lists the images it points at.
-func Build(in Input) (Document, []Image, error) {
-	a := in.Analysis
+// memo looks up each title's metadata once, keeping the key it was found under
+func memo(a analysis.Analysis, md func(analysis.Title) (models.PlexMetadata, analysis.Key, bool)) (func(int) (models.PlexMetadata, bool), map[int]analysis.Key) {
+	meta := map[int]models.PlexMetadata{}
+	metaKey := map[int]analysis.Key{}
+	return func(t int) (models.PlexMetadata, bool) {
+		if entry, ok := meta[t]; ok {
+			return entry, true
+		}
+		if md == nil {
+			return models.PlexMetadata{}, false
+		}
+		entry, key, ok := md(a.Titles[t])
+		if ok {
+			meta[t], metaKey[t] = entry, key
+		}
+		return entry, ok
+	}, metaKey
+}
+
+// scanned is one account's year before it is laid out at sea
+type scanned struct {
+	account string
+	rows    []row
+	lastDay int
+	voyage  Voyage
+	marks   []Mark     // every title, most hours first
+	found   []Creature // its sightings, milestones and achievements, tiered (titles are the analysis's)
+}
+
+// scan reads one account's sessions into its voyage, titles and sightings; false when it has none.
+func scan(a analysis.Analysis, user int, metadata func(int) (models.PlexMetadata, bool), o others, inactive map[int]bool, rules Rules) (scanned, bool) {
 	var rows []row
 	account := ""
-	for _, s := range a.ForAccount(in.UserID) {
+	sessions := a.ForAccount(user)
+	for _, s := range sessions {
 		// Minutes to a tenth, as the prototype exported them, so thresholds and totals come out the same
 		rows = append(rows, row{s.Title, s.Day, s.Hour, s.RatingKey, round(s.Minutes, 1), s.Watched})
 		account = s.Account
 	}
 	if len(rows) == 0 {
-		return Document{}, nil, ErrNoSessions
+		return scanned{}, false
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].day < rows[j].day })
 	lastDay := 0
 	for _, r := range rows {
 		lastDay = max(lastDay, r.day)
 	}
-	weeks := lastDay/7 + 1
-
-	meta := map[int]models.PlexMetadata{}
-	metaKey := map[int]analysis.Key{}
-	metadata := func(t int) (models.PlexMetadata, bool) {
-		if entry, ok := meta[t]; ok {
-			return entry, true
-		}
-		if in.Metadata == nil {
-			return models.PlexMetadata{}, false
-		}
-		entry, key, ok := in.Metadata(a.Titles[t])
-		if ok {
-			meta[t], metaKey[t] = entry, key
-		}
-		return entry, ok
-	}
 	isMovie := func(t int) bool { return a.Titles[t].Type == "movie" }
 
-	voyage, marks, milestones := personData(rows, weeks)
+	voyage, marks, milestones := personData(rows, lastDay/7+1)
 	voyage.Label = account
-	others := othersData(a)
+	if twin := o.twin(user, inactive); twin != nil {
+		milestones = append(milestones, *twin)
+	}
+	if c := midnight(sessions, lastDay, rules); c != nil {
+		milestones = append(milestones, *c)
+	}
+	if c := sitting(sessions, rules); c != nil {
+		milestones = append(milestones, *c)
+	}
+	found := sightings(marks, isMovie, o.solo(user, rows), lastDay, metadata, milestones, o.charted(user), a.First.Unix())
+	return scanned{account, rows, lastDay, voyage, marks, found}, true
+}
+
+// Build builds one account's voyage, and lists the images it points at.
+func Build(in Input) (Document, []Image, error) {
+	a := in.Analysis
+	rules := in.Rules
+	if rules == (Rules{}) {
+		rules = DefaultRules
+	}
+	metadata, metaKey := memo(a, in.Metadata)
+	isMovie := func(t int) bool { return a.Titles[t].Type == "movie" }
+	sc, ok := scan(a, in.UserID, metadata, othersData(a), in.Inactive, rules)
+	if !ok {
+		return Document{}, nil, ErrNoSessions
+	}
+	fleet := in.Fleet
+	if fleet == nil {
+		fleet = NewFleet(a, in.Metadata, in.Inactive, rules)
+	}
+	account, lastDay, voyage, marks := sc.account, sc.lastDay, sc.voyage, sc.marks
 
 	// Easter eggs: fixed-date scenery. All are sent; the page shows those the voyage reaches.
 	first := a.First
@@ -226,11 +288,7 @@ func Build(in Input) (Document, []Image, error) {
 		}
 	}
 
-	if twin := others.twin(in.UserID, in.Inactive); twin != nil {
-		milestones = append(milestones, *twin)
-	}
-	creatures := sightings(marks, isMovie, others.solo(in.UserID, rows), lastDay, metadata, milestones,
-		others.charted(in.UserID), first.Unix(), eggDays)
+	creatures := spaceOut(achieve(sc.found, fleet, rules), lastDay, eggDays)
 	marks = pick(marks, isMovie)
 
 	// The titles table: those on the route and behind a creature, in title order
@@ -332,6 +390,7 @@ func Build(in Input) (Document, []Image, error) {
 		Voyages:   []Voyage{voyage},
 		Events:    events,
 		Eggs:      keptEggs,
+		Crews:     fleet.Crews,
 	}, images, nil
 }
 
@@ -707,9 +766,9 @@ func (o others) twin(user int, inactive map[int]bool) *Creature {
 }
 
 // sightings are the sea creatures, each standing for something in the account's year: one creature per title at
-// most, then the milestones (which stand for the year, or another viewer), spaced out at sea.
+// most, then the milestones and achievements (which stand for the year, or another viewer), each with its tier.
 func sightings(marks []Mark, isMovie func(int) bool, solo map[int]bool, lastDay int,
-	metadata func(int) (models.PlexMetadata, bool), milestones []Creature, charted []chart, startTs int64, eggs []int) []Creature {
+	metadata func(int) (models.PlexMetadata, bool), milestones []Creature, charted []chart, startTs int64) []Creature {
 	episodes := func(t int) int {
 		if m, ok := metadata(t); ok {
 			return m.Episodes
@@ -840,7 +899,7 @@ func sightings(marks []Mark, isMovie func(int) bool, solo map[int]bool, lastDay 
 			unique[i].Tier = "cine"
 		}
 	}
-	return spaceOut(unique, lastDay, eggs)
+	return unique
 }
 
 // spaceOut keeps sightings from clashing: placed in priority order, one too close to one already placed moves to
@@ -853,14 +912,6 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 		at   int
 		cine bool
 		c    *Creature
-	}
-	rank := func(kind string) int {
-		for i, k := range priority {
-			if k == kind {
-				return i
-			}
-		}
-		return len(priority)
 	}
 	var placed []spot
 	for _, d := range eggs {

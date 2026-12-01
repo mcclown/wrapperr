@@ -546,3 +546,17 @@ a {
 .dynamic-disabled, .static-disabled {
     display: none;
 }
+/* The voyage admin page's report tables */
+.voyage-report {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.5em 0 1em;
+    font-size: 0.9em;
+}
+
+.voyage-report th, .voyage-report td {
+    text-align: left;
+    padding: 0.3em 0.5em;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.35);
+    vertical-align: top;
+}

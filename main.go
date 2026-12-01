@@ -247,6 +247,8 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			admin.POST("/get/users/:userId", routes.ApiGetUser)
 			admin.POST("/get/users/:userId/statistics", routes.ApiGetUserStatistics)
 			admin.POST("/get/users/:userId/voyage", routes.ApiGetUserVoyage)
+			admin.POST("/get/voyage-rules", routes.ApiGetVoyageRules)
+			admin.POST("/set/voyage-rules", routes.ApiSetVoyageRules)
 			admin.POST("/get/users/:userId/ignore", routes.ApiIgnoreUser)
 			admin.POST("/set/users/:userId/timezone", routes.ApiSetUserTimezone)
 			admin.POST("/lookup/users/timezones", routes.ApiLookupUserTimezones)
@@ -281,7 +283,7 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		c.File("./web/voyage/index.html")
 	})
 	router.StaticFile(root+"/voyage/voyage.js", "./web/voyage/voyage.js")
-	for _, folder := range []string{"vendor", "fonts", "models", "mock", "audio/sfx"} {
+	for _, folder := range []string{"vendor", "fonts", "models", "scenes", "mock", "audio/sfx"} {
 		router.Static(root+"/voyage/"+folder, "./web/voyage/"+folder)
 	}
 	router.GET(root+"/voyage/audio/music", routes.ApiVoyageMusic)
@@ -328,6 +330,11 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		// Static endpoint for admin users functions
 		adminPages.GET(root+"/admin/users", func(c *gin.Context) {
 			c.HTML(http.StatusOK, "users.html", nil)
+		})
+
+		// The voyage's rules, and who found what across the server
+		adminPages.GET(root+"/admin/voyage", func(c *gin.Context) {
+			c.HTML(http.StatusOK, "voyage.html", nil)
 		})
 	}
 
