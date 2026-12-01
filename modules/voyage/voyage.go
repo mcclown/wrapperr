@@ -965,6 +965,7 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 				tries = append(tries, m)
 			}
 		}
+		clearDay := false
 		for _, move := range tries {
 			candidate := day + move
 			if candidate < 0 || candidate > lastDay {
@@ -981,13 +982,14 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 				if candidate != c.Day {
 					c.At = &candidate
 				}
+				clearDay = true
 				break
 			}
 		}
-		// Nowhere clear: it stays on its day (the narwhal, just after its achievement)
-		if c.Kind == "narwhal" && c.At == nil && day != c.Day {
-			at := min(day, lastDay)
-			c.At = &at
+		// Nowhere clear: it stays on its day. The narwhal, with no clear day after its achievement before the voyage
+		// ends, is left out rather than stacked on it or put before it.
+		if c.Kind == "narwhal" && !clearDay {
+			continue
 		}
 		s := spot{at: c.Day, cine: isCine, c: c}
 		if c.At != nil {
