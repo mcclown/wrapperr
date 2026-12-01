@@ -36,6 +36,10 @@ type SeerrMedia struct {
 	TvdbID      *int    `json:"tvdbId"`
 	RatingKey   *string `json:"ratingKey"`
 	RatingKey4k *string `json:"ratingKey4k"`
+	// Status is Seerr's media status: 5 available, 4 partly available (some seasons), 3 processing, 2 pending
+	Status int `json:"status"`
+	// MediaAddedAt is when it first arrived in Plex (for a show, its first season), or nil before it has
+	MediaAddedAt *time.Time `json:"mediaAddedAt"`
 }
 
 type SeerrUser struct {
