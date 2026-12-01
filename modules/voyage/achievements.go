@@ -275,6 +275,16 @@ func achieve(found []Creature, user int, f *Fleet, r Rules) []Creature {
 	return out
 }
 
+// hasKind reports whether any of the creatures is of kind
+func hasKind(cs []Creature, kind string) bool {
+	for _, c := range cs {
+		if c.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
 // midnight is the midnight watch: enough nights with a play finished in the small hours, sitting on the night of
 // the latest finish
 func midnight(sessions []analysis.Session, lastDay int, r Rules) *Creature {

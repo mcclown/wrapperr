@@ -1,6 +1,8 @@
 package modules
 
 import (
+	"sort"
+
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/models"
 	"github.com/aunefyren/wrapperr/modules/voyage"
@@ -53,12 +55,9 @@ func GetVoyageReport(config models.WrapperrConfig) (voyage.Rules, VoyageReport, 
 	report.Narwhal = VoyageReportNarwhal{Held: held, Kinds: append([]string{}, kinds...), Comes: held > 0 && held <= sea.rules.Narwhal}
 	for _, kind := range voyage.Kinds() {
 		row := VoyageReportKind{Kind: kind, Achievement: voyage.IsAchievement(kind), Holders: []string{}}
-		from := []string{kind}
-		if kind == "narwhal" { // it comes to the holders of the rarest achievement
+		from := []string{kind} // (the narwhal's row is filled from the voyages below)
+		if kind == "narwhal" {
 			from = nil
-			if report.Narwhal.Comes {
-				from = kinds
-			}
 		}
 		seen := map[string]bool{}
 		for _, k := range from {
@@ -71,6 +70,7 @@ func GetVoyageReport(config models.WrapperrConfig) (voyage.Rules, VoyageReport, 
 		}
 		report.Kinds = append(report.Kinds, row)
 	}
+	var narwhals []string
 	for _, user := range sea.fleet.Users {
 		built, err := builtFrom(sea, user.UserID, config)
 		if err != nil || len(built.document.Voyages) == 0 {
@@ -88,6 +88,26 @@ func GetVoyageReport(config models.WrapperrConfig) (voyage.Rules, VoyageReport, 
 			}
 		}
 		report.Voyages = append(report.Voyages, row)
+		if hasNarwhal(built.document.Voyages[0].Creatures) {
+			narwhals = append(narwhals, user.Account)
+		}
+	}
+	// The narwhal's row: the crews whose voyages have one (one can be left out for lack of room at the end)
+	for i := range report.Kinds {
+		if report.Kinds[i].Kind == "narwhal" {
+			sort.Strings(narwhals)
+			report.Kinds[i].Holders = append([]string{}, narwhals...)
+		}
 	}
 	return sea.rules, report, nil
+}
+
+// hasNarwhal reports whether a voyage's sightings include the narwhal
+func hasNarwhal(cs []voyage.Creature) bool {
+	for _, c := range cs {
+		if c.Kind == "narwhal" {
+			return true
+		}
+	}
+	return false
 }

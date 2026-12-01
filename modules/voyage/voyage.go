@@ -319,7 +319,15 @@ func Build(in Input) (Document, []Image, error) {
 		}
 	}
 
-	creatures := spaceOut(achieve(sc.found, in.UserID, fleet, rules), lastDay, eggDays)
+	achieved := achieve(sc.found, in.UserID, fleet, rules)
+	creatures := spaceOut(achieved, lastDay, eggDays)
+	if hasKind(achieved, "narwhal") && !hasKind(creatures, "narwhal") {
+		// No room for the narwhal after its achievement: lay the voyage out again without it, so the shot it held
+		// goes back to the next rarest sighting
+		without := rules
+		without.Narwhal = 0
+		creatures = spaceOut(achieve(sc.found, in.UserID, fleet, without), lastDay, eggDays)
+	}
 	marks = pick(marks, isMovie)
 
 	// The titles table: those on the route and behind a creature, in title order
@@ -1006,8 +1014,8 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 					day = o.at + 1
 				}
 			}
-			tries = make([]int, 0, 30)
-			for m := 0; m < 30; m++ {
+			tries = make([]int, 0, max(lastDay-day+1, 0))
+			for m := 0; day+m <= lastDay; m++ {
 				tries = append(tries, m)
 			}
 		}
