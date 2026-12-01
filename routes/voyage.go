@@ -371,3 +371,56 @@ func ApiGetUserVoyage(context *gin.Context) {
 	log.Println("Admin retrieved the voyage of user: " + user.User + " (" + strconv.Itoa(user.UserID) + ")." + utilities.GetOriginIPString(context))
 	refreshAndSail(context, user, config, adminConfig)
 }
+
+// voyageRulesReply answers with the voyage's rules, their defaults and the report of sightings across the server.
+func voyageRulesReply(context *gin.Context, config models.WrapperrConfig, message string) {
+	rules, report, err := modules.GetVoyageReport(config)
+	if err != nil {
+		log.Println("Failed to build the voyage report. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to build the voyage report."})
+		return
+	}
+	context.JSON(http.StatusOK, gin.H{"message": message, "error": false,
+		"data": gin.H{"rules": rules, "defaults": voyage.DefaultRules, "report": report}})
+}
+
+// ApiGetVoyageRules answers an admin with the voyage's rules and the report of who found what, from the play
+// cache as it stands.
+func ApiGetVoyageRules(context *gin.Context) {
+	config, _, ok := loadVoyageConfig(context)
+	if !ok || !cacheOn(context, config) {
+		return
+	}
+	voyageRulesReply(context, config, "Voyage rules retrieved.")
+}
+
+// ApiSetVoyageRules saves an admin's voyage rules (every rule, as on the voyage admin page), then answers as
+// ApiGetVoyageRules does with the report under the new rules.
+func ApiSetVoyageRules(context *gin.Context) {
+	config, _, ok := loadVoyageConfig(context)
+	if !ok || !cacheOn(context, config) {
+		return
+	}
+	var request struct {
+		Rules *voyage.Rules `json:"rules"`
+	}
+	if err := context.ShouldBindJSON(&request); err != nil || request.Rules == nil {
+		context.JSON(http.StatusBadRequest, gin.H{"error": "Failed to parse the voyage rules."})
+		return
+	}
+	if problem := request.Rules.Problem(); problem != "" {
+		context.JSON(http.StatusBadRequest, gin.H{"error": problem})
+		return
+	}
+	raw, err := json.MarshalIndent(request.Rules, "", "    ")
+	if err == nil {
+		err = files.SaveVoyageRules(raw)
+	}
+	if err != nil {
+		log.Println("Failed to save the voyage rules. Error: " + err.Error())
+		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save the voyage rules."})
+		return
+	}
+	log.Println("Voyage rules changed." + utilities.GetOriginIPString(context))
+	voyageRulesReply(context, config, "Voyage rules saved.")
+}

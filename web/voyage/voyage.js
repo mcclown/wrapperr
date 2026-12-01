@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
+import ACHIEVEMENTS from "./scenes/achievements.js";
 
 const $ = id => document.getElementById(id);
 
@@ -76,9 +77,12 @@ const MOCK = (() => {
   return { id: q.get("mock") || (h && decodeURIComponent(h[1])), day: q.get("day"), next: (q.get("next") || "").split(",").filter(Boolean), auto: q.has("auto") };
 })();
 const MOCKS = new Map(), MOCK_FILES = ["scenes-example.js", "scenes-creatures.js", "scenes-seerr.js", "scenes-end.js"];
+// The scenes of the sightings built as scene modules (scenes/*.js), by kind; mock mode plays each with its sample
+const SCENES = new Map(ACHIEVEMENTS.map(s => [s.kind, s]));
 let mockLoad = null;
 if (MOCK.id) {
   window.registerMock = m => { MOCKS.set(m.id, m); };
+  for (const s of SCENES.values()) MOCKS.set(s.id, s);
   mockLoad = Promise.all(MOCK_FILES.map(f => import(`./mock/${f}`).catch(e => { if (!/fetch|Failed to load|404/i.test(String(e))) console.warn(`mock/${f}`, e); })));
 }
 
@@ -1254,13 +1258,14 @@ function poseSerpent(sp, t) {
 function buildCreatures(v) {
   v.creatures.forEach((c, i) => {
     const day = (c.at ?? c.day) + 0.5, { p, right, fwd } = frame(day);
-    const side = c.mock ? c.mock.side ?? 1 : c.kind === "kraken" ? 1 : c.kind === "serpent" ? -1 : (i % 2 ? 1 : -1);
-    const off = c.mock ? c.mock.off ?? 36 : { kraken: 40, serpent: 30, whale: 36, wreck: 44, ghost: 30, chart: 42, line: 0, winds: 0, twin: 0 }[c.kind];
+    const scene = c.mock || SCENES.get(c.kind);  // a scene module's sighting (or a mock's) builds and moves itself
+    const side = scene ? scene.side ?? (c.mock ? 1 : i % 2 ? 1 : -1) : c.kind === "kraken" ? 1 : c.kind === "serpent" ? -1 : (i % 2 ? 1 : -1);
+    const off = scene ? scene.off ?? 36 : { kraken: 40, serpent: 30, whale: 36, wreck: 44, ghost: 30, chart: 42, line: 0, winds: 0, twin: 0 }[c.kind];
     const g = new THREE.Group(); g.position.copy(p).addScaledVector(right, side * off);
     g.rotation.y = Math.atan2(-fwd.x, -fwd.z);
     const it = { c, day, group: g, kind: c.kind, side };
-    if (c.mock) {
-      it.mock = c.mock; c.mock.build(mockApi, it);  // mock mode: the scene builds into the group, already placed and facing along the course
+    if (scene) {
+      it.mock = scene; scene.build(mockApi, it);  // the scene builds into the group, already placed and facing along the course
     } else if (c.kind === "kraken" && MODELS.tentacle) {
       // Just tentacles: the body stays hidden below. "head" is only the point the crew look at.
       it.rise = { value: 0 }; it.clock = { value: 0 };
@@ -1392,8 +1397,9 @@ function buildCreatures(v) {
   });
 }
 // Kept hidden (below, silent, no splashes) until their crew's-eye shot begins; with reduced motion there are no such shots
+// (Only those with a shot: one held to the voyage's shot count is sailed past in plain sight.)
 const SURPRISE = new Set(["whale", "serpent", "kraken", "winds", "twin"]);
-const surprise = it => SURPRISE.has(it.kind) || (!!it.mock && tierOf(it.c) === "cine" && it.mock.hidden !== false);
+const surprise = it => tierOf(it.c) === "cine" && (SURPRISE.has(it.kind) || (!!it.mock && it.mock.hidden !== false));
 const unseen = it => surprise(it) && !it.seen && !reduced;
 // Coming up, so a surprise doesn't just appear: from LEAD days before its crew's-eye shot (about 50 out, a little more
 // than the shot frames it at) the water stirs over it, in the second half of that it starts up, just short of breaking the
@@ -3014,8 +3020,15 @@ function updateHud(w) {
 }
 let swapTimer = 0;
 const tier = name => { $("caption").classList.toggle("loud", name === "loud"); $("caption").classList.toggle("feat", name === "cine"); };
+// The rarity line, on the card of an achievement few crews on the server hold (the document says so only then)
+function rareLine(c) {
+  const box = $("cap_rare"), held = c?.held, crews = D.crews;
+  box.hidden = !held;
+  if (held) box.textContent = `✦ Only ${held} of ${crews > held ? crews : held} crews on YarrFlix this year`;
+}
 function showHighlight(seen, best) {
   {
+    rareLine(seen?.it.c);
     if (seen?.it.mock) mockCard(seen.it);
     else if (seen) {
       const c = seen.it.c, t = c.t === null ? null : D.titles[c.t], k = SIGHTING[c.kind];
@@ -3046,10 +3059,10 @@ function showHighlight(seen, best) {
   }
 }
 
-// A mock's card: { kicker, title, facts, poster?, emblem? }, each a string or (it) => string; a poster (a URL or img/...)
-// takes the place of the emblem
+// A scene's (or a mock's) card: { kicker, title, facts, poster?, emblem? }, each a string or (it, api) => string; a
+// poster (a URL or img/...) takes the place of the emblem. The emblem is HTML: numbers only, never a name.
 function mockCard(it) {
-  const k = it.mock.card, v = x => typeof x === "function" ? x(it) : x ?? "";
+  const k = it.mock.card, v = x => typeof x === "function" ? x(it, mockApi) : x ?? "";
   tier(tierOf(it.c));
   $("cap_kicker").textContent = v(k.kicker);
   $("cap_emblem").hidden = !!k.poster; $("cap_img").hidden = !k.poster;
@@ -3060,7 +3073,8 @@ function mockCard(it) {
 }
 function sightingsText(cs) {
   const names = { kraken: ["kraken", "krakens"], serpent: ["sea serpent", "sea serpents"], whale: ["leviathan", "leviathans"], chart: ["island charted first", "islands charted first"],
-    line: ["line crossed", "lines crossed"], winds: ["pod of dolphins", "pods of dolphins"], twin: ["viewing twin", "viewing twins"], wreck: ["wreck", "wrecks"], ghost: ["ghost ship", "ghost ships"] };
+    line: ["line crossed", "lines crossed"], winds: ["pod of dolphins", "pods of dolphins"], twin: ["viewing twin", "viewing twins"], wreck: ["wreck", "wrecks"], ghost: ["ghost ship", "ghost ships"],
+    narwhal: ["narwhal", "narwhals"], midnight: ["midnight watch", "midnight watches"], sitting: ["longest sitting", "longest sittings"] };
   const n = {};
   for (const c of cs) n[c.kind] = (n[c.kind] || 0) + 1;
   return Object.keys(names).filter(k => n[k]).map(k => `${n[k]} ${names[k][n[k] > 1 ? 1 : 0]}`).join(", ");
@@ -3526,6 +3540,7 @@ const mockApi = {
   sfx: sfx.kit, $,
   get time() { return time; }, get day() { return day; }, get playing() { return playing; }, get jumped() { return jumped; },
   get shot() { return { name: shot.name, it: shot.it, out: crewOut?.it }; }, get voyage() { return voyage; },
+  get doc() { return D; }, fmtDate, short,  // for cards
 };
 let mockOn = null;  // { m, c, start }
 // A calm, daytime week to sail the mock into: the least stormy (and least late-night) run of 7 days, clear of the start
@@ -3558,7 +3573,9 @@ async function mockInject() {
   // Nothing real in its way: other sightings and the date-based eggs within ten days of it stand aside
   v.creatures = v.creatures.filter(c => Math.abs((c.at ?? c.day) - at) > 10);
   D.eggs = (D.eggs || []).filter(e => Math.abs(e.day - at) > 10);
-  const c = { kind: "mock", id: m.id, day: at, t: null, n: 0, tier: m.tier === "end" ? "ambient" : m.tier, mock: m };
+  // A scene module's sighting plays with its sample (the first title for its title), a mock's with nothing
+  const c = { kind: m.kind ?? "mock", id: m.id, day: at, t: null, n: 0, ...(m.sample || {}), tier: m.tier === "end" ? "ambient" : m.tier, mock: m };
+  if (c.t !== null && !D.titles[c.t]) c.t = null;
   if (m.tier !== "end") v.creatures.push(c);
   mockOn = { m, c, start };
   $("intro_text").textContent = `Mockup: ${m.title}`;
