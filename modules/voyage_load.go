@@ -30,6 +30,9 @@ type voyageSources struct {
 	metadata map[string]models.PlexMetadata
 	events   voyage.Events
 	inactive map[int]bool
+	requests []voyage.Request // everyone's Seerr requests (nil without Seerr)
+	rules    voyage.Rules
+	fleet    *voyage.Fleet // everyone's sightings, for the rarity counts and the narwhal
 }
 
 type builtVoyage struct {
@@ -61,17 +64,55 @@ func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) 
 	files.GetVoyageEvents(voyage.DefaultEvents)
 	voyages.Lock()
 	defer voyages.Unlock()
-	// Under the lock, so requests can't overwrite each other's newer state with an older fingerprint
-	fingerprint, users, err := voyageFingerprint(config)
+	sea, err := currentSea(config)
 	if err != nil {
 		return builtVoyage{}, err
+	}
+	return builtFrom(sea, userID, config)
+}
+
+// builtFrom is an account's voyage from the current sources, built if it isn't kept yet. The caller holds voyages'
+// lock.
+func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (builtVoyage, error) {
+	built, ok := voyages.built[userID]
+	if !ok {
+		document, images, err := voyage.Build(voyage.Input{
+			Analysis: sea.analysis,
+			UserID:   userID,
+			Metadata: func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
+				return TitleMetadata(sea.metadata, title)
+			},
+			Events:    sea.events,
+			Inactive:  sea.inactive,
+			Rules:     sea.rules,
+			Fleet:     sea.fleet,
+			Requests:  sea.requests,
+			Generated: time.Now(),
+			ImageBase: voyageImageBase(config),
+			Images:    config.WrapperrCustomize.EnablePosters,
+		})
+		if err != nil {
+			return builtVoyage{}, err
+		}
+		built = builtVoyage{document: document, images: images}
+		voyages.built[userID] = built
+	}
+	return built, nil
+}
+
+// currentSea is what voyages are built from, read again if anything it comes from has changed. The caller holds
+// voyages' lock, so requests can't overwrite each other's newer state with an older fingerprint.
+func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
+	fingerprint, users, err := voyageFingerprint(config)
+	if err != nil {
+		return nil, err
 	}
 	if voyages.sea == nil || voyages.fingerprint != fingerprint {
 		// Read after the fingerprint: a file changed in between is read as it is now, and seen as changed next time
 		events := voyageEvents()
 		a, err := LoadAnalysis()
 		if err != nil {
-			return builtVoyage{}, err
+			return nil, err
 		}
 		metadata, err := files.GetMetadata()
 		if err != nil {
@@ -84,31 +125,15 @@ func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) 
 				inactive[user.UserID] = true
 			}
 		}
-		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive}
+		rules := VoyageRules()
+		requests := voyageRequests(voyageSeerrRequests(config), users, a)
+		fleet := voyage.NewFleet(a, func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
+			return TitleMetadata(metadata, title)
+		}, inactive, rules, requests)
+		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive, requests: requests, rules: rules, fleet: fleet}
 		voyages.fingerprint, voyages.built = fingerprint, map[int]builtVoyage{}
 	}
-	built, ok := voyages.built[userID]
-	if !ok {
-		sea := voyages.sea
-		document, images, err := voyage.Build(voyage.Input{
-			Analysis: sea.analysis,
-			UserID:   userID,
-			Metadata: func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
-				return TitleMetadata(sea.metadata, title)
-			},
-			Events:    sea.events,
-			Inactive:  sea.inactive,
-			Generated: time.Now(),
-			ImageBase: voyageImageBase(config),
-			Images:    config.WrapperrCustomize.EnablePosters,
-		})
-		if err != nil {
-			return builtVoyage{}, err
-		}
-		built = builtVoyage{document: document, images: images}
-		voyages.built[userID] = built
-	}
-	return built, nil
+	return voyages.sea, nil
 }
 
 // voyageEvents reads config/voyage_events.json (creating it from the built-in events), or the built-in events
@@ -125,6 +150,21 @@ func voyageEvents() voyage.Events {
 		events, _ = voyage.ParseEvents(voyage.DefaultEvents)
 	}
 	return events
+}
+
+// VoyageRules are the voyage's rules from config/voyage_rules.json, or the defaults when there is none (or it
+// can't be read).
+func VoyageRules() voyage.Rules {
+	raw, err := files.GetVoyageRules()
+	if err != nil {
+		log.Println("Failed to read the voyage rules, using the defaults. Error: " + err.Error())
+		return voyage.DefaultRules
+	}
+	rules, err := voyage.ParseRules(raw)
+	if err != nil {
+		log.Println("The voyage rules file is not valid JSON, using the defaults. Error: " + err.Error())
+	}
+	return rules
 }
 
 // voyageImageBase is the poster route, from the site root
@@ -161,6 +201,6 @@ func voyageFingerprint(config models.WrapperrConfig) (string, []models.WrapperrU
 		}
 		day = time.Now().In(zone).Format("2006-01-02")
 	}
-	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day,
+	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day, seerrDigest(voyageSeerrRequests(config)),
 		voyageImageBase(config), strconv.FormatBool(config.WrapperrCustomize.EnablePosters)}, "|"), users, nil
 }

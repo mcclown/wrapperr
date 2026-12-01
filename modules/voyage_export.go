@@ -20,9 +20,9 @@ import (
 // voyagePage is the voyage page Wrapperr serves, which an export copies
 const voyagePage = "web/voyage"
 
-// voyageExportParts are what an export copies of the page: the page, its script, three.js, the fonts, the models
-// and the sound effects, with their licences and credits. Not the mock scenes or the contract.
-var voyageExportParts = []string{"index.html", "voyage.js", "vendor", "fonts", "models", "audio/sfx"}
+// voyageExportParts are what an export copies of the page: the page, its script and scenes, three.js, the fonts,
+// the models and the sound effects, with their licences and credits. Not the mock scenes or the contract.
+var voyageExportParts = []string{"index.html", "voyage.js", "vendor", "fonts", "models", "scenes", "audio/sfx"}
 
 // ExportVoyage writes an account's voyage as a static site in out, which must be empty or not exist yet: the page
 // with the voyage.v1 document in it, and the posters and backdrops it shows under img/. The voyage is built from the
