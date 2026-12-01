@@ -110,7 +110,9 @@ func TestShotCapKeepsTheRarest(t *testing.T) {
 		s.play(0, "owl", 1, 200, 100+k, 45) // a kraken: 6 episodes in a day
 		s.play(1, "other", 1, 200, 100+k, 45)
 	}
-	md := func(analysis.Title) (models.PlexMetadata, analysis.Key, bool) { return models.PlexMetadata{}, analysis.Key{}, false }
+	md := func(analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
+		return models.PlexMetadata{}, analysis.Key{}, false
+	}
 	doc, _, err := Build(Input{Analysis: s.a, UserID: 0, Metadata: md, Generated: time.Unix(0, 0), Rules: withRule(func(r *Rules) { r.Shots = 2 })})
 	if err != nil {
 		t.Fatal(err)
