@@ -40,6 +40,12 @@ type Session struct {
 	Day       int     `json:"day"` // local days since the first day of the period, 0 to Analysis.LastDay
 	Hour      int     `json:"hour"`
 	RatingKey int     `json:"rating_key"` // the movie or episode played
+	Pct       int     `json:"pct"`        // how far into the title it got (Tautulli's percent complete)
+	// End is when it stopped (Unix seconds): its start, the time played and the time paused. EndDay and EndMinute are
+	// that moment in the account's time zone: the local day (as Day, not held to the period) and minutes after midnight.
+	End       int64 `json:"end"`
+	EndDay    int   `json:"end_day"`
+	EndMinute int   `json:"end_minute"`
 }
 
 // Options say which plays to read and how to place them in time.
@@ -175,6 +181,8 @@ func Analyse(days []models.WrapperrDay, opt Options) Analysis {
 		// An account west of the server can start the period on the day before, one east of it end on the day
 		// after: those plays count on the first and last days
 		day := min(max(dayNumber(local), 0), result.LastDay)
+		end := int64(play.Date) + int64(max(play.Duration, 0)) + int64(max(play.PausedCounter, 0))
+		localEnd := time.Unix(end, 0).In(zone)
 		result.Sessions = append(result.Sessions, Session{
 			UserID:    play.UserID,
 			Account:   play.User,
@@ -185,6 +193,10 @@ func Analyse(days []models.WrapperrDay, opt Options) Analysis {
 			Day:       day,
 			Hour:      local.Hour(),
 			RatingKey: play.RatingKey,
+			Pct:       play.PercentComplete,
+			End:       end,
+			EndDay:    dayNumber(localEnd),
+			EndMinute: localEnd.Hour()*60 + localEnd.Minute(),
 		})
 	}
 	// An account is one user ID under its latest username, so a renamed account stays one account
