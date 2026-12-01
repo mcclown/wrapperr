@@ -118,6 +118,14 @@ func TestNoNarwhalWithoutRoomAfterItsAchievement(t *testing.T) {
 	if len(all["midnight"]) != 1 || len(all["narwhal"]) != 0 {
 		t.Fatalf("midnight %+v, narwhal %+v", all["midnight"], all["narwhal"])
 	}
+	// With one shot to give, the left-out narwhal doesn't keep it from the midnight watch
+	doc, _, err := Build(Input{Analysis: s.a, UserID: 0, Generated: time.Unix(0, 0), Rules: withRule(func(r *Rules) { r.Shots = 1 })})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := creatures(doc)["midnight"]; len(m) != 1 || m[0].Tier != "cine" {
+		t.Fatalf("midnight watch under a cap of 1: %+v", m)
+	}
 }
 
 func withRule(change func(*Rules)) Rules {
