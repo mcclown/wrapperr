@@ -956,6 +956,10 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 	ordered := make([]Creature, len(found))
 	copy(ordered, found)
 	sort.SliceStable(ordered, func(i, j int) bool {
+		// The narwhal goes last, so it can follow the achievement it stands for
+		if ni, nj := ordered[i].Kind == "narwhal", ordered[j].Kind == "narwhal"; ni != nj {
+			return nj
+		}
 		if ri, rj := rank(ordered[i].Kind), rank(ordered[j].Kind); ri != rj {
 			return ri < rj
 		}
@@ -985,8 +989,20 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 			}
 			return clearDays[n]
 		}
-		for _, move := range moves {
-			candidate := c.Day + move
+		day, tries := c.Day, moves
+		if c.Kind == "narwhal" { // after its achievement as it sits at sea, never before
+			for _, o := range result {
+				if o.c.Kind == c.What {
+					day = o.at + 1
+				}
+			}
+			tries = make([]int, 0, 30)
+			for m := 0; m < 30; m++ {
+				tries = append(tries, m)
+			}
+		}
+		for _, move := range tries {
+			candidate := day + move
 			if candidate < 0 || candidate > lastDay {
 				continue
 			}
@@ -998,13 +1014,17 @@ func spaceOut(found []Creature, lastDay int, eggs []int) []Creature {
 				}
 			}
 			if clear {
-				if move != 0 {
+				if candidate != c.Day {
 					c.At = &candidate
 				}
 				break
 			}
 		}
-		// Nowhere clear: it stays on its day
+		// Nowhere clear: it stays on its day (the narwhal, just after its achievement)
+		if c.Kind == "narwhal" && c.At == nil && day != c.Day {
+			at := min(day, lastDay)
+			c.At = &at
+		}
 		s := spot{at: c.Day, cine: isCine, c: c}
 		if c.At != nil {
 			s.at = *c.At

@@ -69,6 +69,7 @@ func TestNarwhalAndRarity(t *testing.T) {
 	for user := 1; user <= 4; user++ {
 		s.play(user, "crew"+string(rune('a'+user)), 0, 5, 1, 60)
 	}
+	s.play(0, "owl", 0, 200, 1, 60) // the voyage goes on past the midnight watch
 	doc := s.build(t, 0, nil, Events{})
 	if doc.Crews != 5 {
 		t.Fatalf("crews %d, want 5", doc.Crews)
@@ -80,6 +81,16 @@ func TestNarwhalAndRarity(t *testing.T) {
 	}
 	if m := all["midnight"]; len(m) != 1 || m[0].Held == nil || *m[0].Held != 1 {
 		t.Fatalf("midnight watch held: %+v", m)
+	}
+	// The narwhal comes after the achievement it stands for, as they sit at sea
+	sits := func(c Creature) int {
+		if c.At != nil {
+			return *c.At
+		}
+		return c.Day
+	}
+	if sits(n[0]) <= sits(all["midnight"][0]) {
+		t.Fatalf("narwhal at %d, midnight watch at %d", sits(n[0]), sits(all["midnight"][0]))
 	}
 	// Nobody else holds anything rare: no narwhal for them
 	if n := creatures(s.build(t, 1, nil, Events{}))["narwhal"]; len(n) != 0 {
