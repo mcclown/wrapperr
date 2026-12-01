@@ -181,7 +181,7 @@ function show_voyage_report(report, rules) {
     var said = !narwhal.held ? 'Nobody holds an achievement the narwhal can stand for yet.'
         : 'The rarest achievement: ' + narwhal.kinds.map(function(k) { return VOYAGE_KINDS[k] || k; }).join(', ') + ', held by ' +
           narwhal.held + (narwhal.held === 1 ? ' crew' : ' crews') + '. ' +
-          (narwhal.comes ? 'The narwhal comes to them.' : 'More than ' + rules.narwhal + ' hold it, so no narwhal this year.');
+          (narwhal.comes ? 'The narwhal comes to them.' : rules.narwhal === 0 ? 'The narwhal is turned off.' : 'More than ' + rules.narwhal + ' hold it, so no narwhal this year.');
     box.appendChild(el('p', '', said));
 
     var kinds = el('table', 'voyage-report');
