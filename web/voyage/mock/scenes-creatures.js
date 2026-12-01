@@ -1,6 +1,6 @@
 // Mockups of the planned achievement creatures (NOTES.md, "Achievement ideas, not built yet"): old salt, rare pearl,
-// albatross, midnight watch, narwhal and longest sitting as crew's-eye surprises, and the planned rarity line on a
-// highlighted card. Card numbers are placeholders; counts only, never names. Contract and api: README.md.
+// albatross, midnight watch, narwhal and longest sitting as crew's-eye surprises (the narwhal's card carries the planned
+// rarity line). Card numbers are placeholders; counts only, never names. Contract and api: README.md.
 
 // ---- Shared bits ----
 let V;  // scratch vectors, made on first use (THREE comes with the api)
@@ -20,13 +20,32 @@ function shipLocal(api, it, x, y, z, out) {  // a point in the ship's frame ([ou
   return it.group.worldToLocal(api.ship.localToWorld(out.set(x, y, z)));
 }
 const mat = (api, color, o = {}) => new api.THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...o });
+const smooth = (api, color, o = {}) => mat(api, color, { flatShading: false, ...o });
+// Reptile skin: rows of rounded scales, each a little different, with dark creases between (used as its own bump map)
+function scaleTex(api, base, rx, ry) {
+  const tex = api.canvasTexture(512, 512, (g, w, h) => {
+    g.fillStyle = "#1c1a10"; g.fillRect(0, 0, w, h);
+    const n = 8, cw = w / n, ch = h / n;
+    for (let j = 0; j <= n; j++) for (let i = -1; i <= n; i++) {
+      const x = (i + (j % 2) * 0.5 + 0.5 + (Math.random() - 0.5) * 0.15) * cw, y = (j + 0.5 + (Math.random() - 0.5) * 0.15) * ch, l = 0.8 + Math.random() * 0.4;
+      const gr = g.createRadialGradient(x - cw * 0.12, y - ch * 0.15, 1, x, y, cw * 0.55);
+      gr.addColorStop(0, `rgb(${base[0] * l * 1.2 | 0},${base[1] * l * 1.2 | 0},${base[2] * l * 1.15 | 0})`);
+      gr.addColorStop(1, `rgb(${base[0] * l * 0.7 | 0},${base[1] * l * 0.7 | 0},${base[2] * l * 0.7 | 0})`);
+      g.fillStyle = gr; g.beginPath();
+      g.ellipse(x, y, cw * (0.44 + Math.random() * 0.06), ch * (0.4 + Math.random() * 0.06), (Math.random() - 0.5) * 0.4, 0, 7); g.fill();
+    }
+    for (let k = 0; k < 160; k++) { g.fillStyle = `rgba(20,18,8,${0.08 + Math.random() * 0.12})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 14, 0, 7); g.fill(); }
+  });
+  tex.wrapS = tex.wrapT = api.THREE.RepeatWrapping; tex.repeat.set(rx, ry); tex.anisotropy = 8;
+  return tex;
+}
 function glowSprite(api, color, size, opacity = 1) {
   const { THREE } = api, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: api.GLOW_TEX, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
   s.scale.setScalar(size); return s;
 }
 // The planned rarity line, under the card's facts once its card is up (the card is filled as text, so this finds it by
-// its facts and adds the line; the next card replaces it). gild: the gilded treatment on a highlighted (loud) card.
-function rarityLine(api, facts, line, gild) {
+// its facts and adds the line; the next card replaces it)
+function rarityLine(api, facts, line) {
   const f = api.$("cap_facts");
   if (!f || f.textContent !== facts) return;
   f.textContent = "";
@@ -35,7 +54,6 @@ function rarityLine(api, facts, line, gild) {
   b.textContent = `✦ ${line}`;
   b.style.cssText = "display:block;margin-top:5px;font-size:0.86rem;letter-spacing:0.07em;font-variant:small-caps;color:#7a4b06;font-weight:bold";
   f.append(a, b);
-  if (gild) api.$("caption").classList.add("feat");
 }
 // Splash on first breaking the surface
 function breach(api, it, x, z, s, n, r, up, out) {
@@ -59,46 +77,106 @@ registerMock({
   off: 24, part: 0.3, stirR: 12, look: -3.2,
   build(api, it) {
     const { THREE } = api, body = new THREE.Group(), t = new THREE.Group();  // body moves and pitches; t is the turtle
-    // The shell: a dome painted with plates, moss and pale scars
-    const shellTex = api.canvasTexture(256, 128, (g, w, h) => {
-      g.fillStyle = "#5b5a3a"; g.fillRect(0, 0, w, h);
-      for (let k = 0; k < 260; k++) { g.fillStyle = `rgba(${60 + Math.random() * 50},${70 + Math.random() * 50},${30 + Math.random() * 20},0.35)`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 8, 0, 7); g.fill(); }
-      g.strokeStyle = "rgba(40,34,20,0.85)"; g.lineWidth = 3;
-      [[0, 0.32, 5], [0.32, 0.66, 8], [0.66, 1, 12]].forEach(([v0, v1, n], r) => {
-        g.beginPath(); g.moveTo(0, v1 * h); g.lineTo(w, v1 * h); g.stroke();
-        for (let k = 0; k < n; k++) { const u = (k + r * 0.5) / n * w; g.beginPath(); g.moveTo(u, v0 * h); g.lineTo(u, v1 * h); g.stroke(); }
+    // The shell: a dome of plates (scutes) in three rings (along the back, the flanks, the rim), each with a paler
+    // middle, growth rings and dark seams, mottled with algae, moss and pale scars. Drawn large, and used as its own bump
+    // map so the seams sink and the plates stand proud
+    const shellTex = api.canvasTexture(1024, 512, (g, w, h) => {
+      g.fillStyle = "#24210f"; g.fillRect(0, 0, w, h);
+      [[0, 0.3, 5], [0.3, 0.64, 8], [0.64, 1, 13]].forEach(([v0, v1, n], r) => {
+        for (let k = 0; k < n; k++) for (const wrap of [0, -w]) {
+          const x0 = (k + r * 0.5) / n * w + wrap, x1 = x0 + w / n, y0 = v0 * h, y1 = v1 * h, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+          const l = 0.85 + Math.random() * 0.3, rr = 7, inset = 4;
+          const plate = (d) => { g.beginPath(); g.roundRect(x0 + inset + d, y0 + inset + d * 0.7, x1 - x0 - 2 * (inset + d), y1 - y0 - 2 * (inset + d * 0.7), Math.max(2, rr - d * 0.3)); };
+          const gr = g.createRadialGradient(cx, cy, 2, cx, cy, Math.max(x1 - x0, y1 - y0) * 0.62);
+          gr.addColorStop(0, `rgb(${122 * l | 0},${112 * l | 0},${70 * l | 0})`); gr.addColorStop(1, `rgb(${70 * l | 0},${66 * l | 0},${38 * l | 0})`);
+          plate(0); g.fillStyle = gr; g.fill();
+          for (let d = 7; d < Math.min(x1 - x0, y1 - y0) * 0.45; d += 6 + Math.random() * 4) {  // growth rings
+            plate(d); g.strokeStyle = `rgba(30,26,12,${0.25 + Math.random() * 0.15})`; g.lineWidth = 1.5; g.stroke();
+          }
+        }
       });
-      for (let k = 0; k < 22; k++) { g.fillStyle = `rgba(${70 + Math.random() * 40},${105 + Math.random() * 40},50,0.55)`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h * 0.8, 4 + Math.random() * 12, 3 + Math.random() * 6, 0, 0, 7); g.fill(); }
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${50 + Math.random() * 50},${60 + Math.random() * 50},${25 + Math.random() * 20},0.22)`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 9, 0, 7); g.fill(); }
+      for (let k = 0; k < 60; k++) { g.fillStyle = `rgba(${60 + Math.random() * 40},${100 + Math.random() * 50},40,${0.3 + Math.random() * 0.3})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h * 0.85, 6 + Math.random() * 26, 4 + Math.random() * 12, Math.random() * 3, 0, 7); g.fill(); }
+      for (let k = 0; k < 18; k++) {  // old scars: pale scratches
+        const x = Math.random() * w, y = Math.random() * h; g.strokeStyle = "rgba(210,200,160,0.45)"; g.lineWidth = 1 + Math.random() * 2;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10 + Math.random() * 20, y + (Math.random() - 0.5) * 16, x + 25 + Math.random() * 30, y + (Math.random() - 0.5) * 20); g.stroke();
+      }
     });
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: shellTex, roughness: 0.85, flatShading: true }));
+    shellTex.anisotropy = 8;
+    const shellGeo = new THREE.SphereGeometry(1, 96, 32, 0, Math.PI * 2, 0, Math.PI / 2), sp = shellGeo.attributes.position;
+    for (let k = 0; k < sp.count; k++) {  // a low keel down the middle of the back and the rim turned out a little
+      const x = sp.getX(k), y = sp.getY(k), z = sp.getZ(k);
+      sp.setY(k, y + 0.06 * Math.exp(-(x * x) / 0.02) * y + 0.04 * Math.max(0, 0.25 - y) * 4);
+    }
+    shellGeo.computeVertexNormals();
+    const shell = new THREE.Mesh(shellGeo, new THREE.MeshStandardMaterial({ map: shellTex, bumpMap: shellTex, bumpScale: 2.5, roughness: 0.8 }));
     shell.scale.set(3.6, 2.2, 5); t.add(shell);
-    const under = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 6), mat(api, 0xc8b98a)); under.scale.set(3.4, 0.45, 4.8); t.add(under);
-    // Barnacles and moss clumps over the shell
-    const barn = mat(api, 0xd8d2c0), barnDark = mat(api, 0x6d6658), moss = mat(api, 0x4d6b2e);
-    for (let k = 0; k < (api.lite ? 26 : 48); k++) {
+    const under = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 16), smooth(api, 0xc8b98a, { map: scaleTex(api, [200, 185, 138], 2, 3) })); under.scale.set(3.4, 0.45, 4.8); t.add(under);
+    // Barnacles (volcano-shaped, with their dark openings) and moss clumps over the shell
+    const barn = smooth(api, 0xb9b2a0, { roughness: 0.95 }), barnDark = smooth(api, 0x6d6658, { roughness: 0.95 }), hole = new THREE.MeshBasicMaterial({ color: 0x1a1710 });
+    const mosses = [0x3f5a24, 0x4d6b2e, 0x5a7432].map(c => smooth(api, c, { roughness: 1 }));
+    const lump = (r) => {  // a clump: a sphere pushed in and out by a few overlapping ripples
+      const geo = new THREE.IcosahedronGeometry(r, 4), q = geo.attributes.position, ph = Math.random() * 9;
+      for (let j = 0; j < q.count; j++) {
+        const x = q.getX(j) / r, y = q.getY(j) / r, z = q.getZ(j) / r;
+        const s = 1 + 0.18 * Math.sin(x * 7 + ph) * Math.sin(z * 6 - ph) + 0.08 * Math.sin(y * 17 + x * 13 + ph) + 0.05 * Math.sin(z * 23 - y * 19);
+        q.setXYZ(j, q.getX(j) * s, q.getY(j) * s, q.getZ(j) * s);
+      }
+      geo.computeVertexNormals(); return geo;
+    };
+    for (let k = 0; k < (api.lite ? 40 : 90); k++) {
       const a = Math.random() * Math.PI * 2, th = 0.25 + Math.random() * 1.2;  // over the dome, thickest round the back
       const n = new THREE.Vector3(Math.cos(a) * Math.sin(th), Math.cos(th), Math.sin(a) * Math.sin(th));
-      const isMoss = k % 4 === 0, m = isMoss ? new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + Math.random() * 0.35, 0), moss)
-        : new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2 + Math.random() * 0.12, 0.22 + Math.random() * 0.12, 7), Math.random() < 0.3 ? barnDark : barn);
-      m.position.set(n.x * 3.6, n.y * 2.2, n.z * 5).multiplyScalar(0.99);
+      const isMoss = k % 5 === 0, r = 0.08 + Math.random() * 0.1;
+      let m;
+      if (isMoss) { m = new THREE.Mesh(lump(0.2 + Math.random() * 0.25), mosses[k % 3]); m.scale.y = 0.3; }
+      else {  // low, wide, ridged volcanoes, often a few together
+        m = new THREE.Group();
+        for (let c = 0, cn = Math.random() < 0.4 ? 3 : 1; c < cn; c++) {
+          const rr = r * (c ? 0.6 + Math.random() * 0.3 : 1), hh = rr * (0.5 + Math.random() * 0.3), b = new THREE.Group();
+          const cone = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.45, rr, hh, 18, 1, true), Math.random() < 0.25 ? barnDark : barn); cone.position.y = hh / 2; b.add(cone);
+          const top = new THREE.Mesh(new THREE.CircleGeometry(rr * 0.45, 18).rotateX(-Math.PI / 2), hole); top.position.y = hh * 0.97; b.add(top);
+          if (c) b.position.set((Math.random() - 0.5) * r * 3, 0, (Math.random() - 0.5) * r * 3);
+          m.add(b);
+        }
+      }
+      m.position.set(n.x * 3.6, n.y * 2.2, n.z * 5).multiplyScalar(0.985);
       m.lookAt(m.position.clone().add(n.set(n.x / 3.6, n.y / 2.2, n.z / 5)));
-      m.rotateX(Math.PI / 2); if (isMoss) m.scale.y = 0.4;
+      m.rotateX(Math.PI / 2);
       t.add(m);
     }
-    // Head, neck and beak; old, heavy, wrinkled
-    const skin = mat(api, 0x7d7a5c), skinPale = mat(api, 0xb3aa82), dark = new THREE.MeshBasicMaterial({ color: 0x14110c });
+    // Head, neck and beak; old, heavy, wrinkled and scaled
+    const skinTex = scaleTex(api, [125, 120, 88], 1.5, 1.5), paleTex = scaleTex(api, [180, 170, 128], 1.5, 1);
+    const skin = smooth(api, 0xffffff, { map: skinTex, bumpMap: skinTex, bumpScale: 1.5, roughness: 0.75 }), skinPale = smooth(api, 0xffffff, { map: paleTex, bumpMap: paleTex, bumpScale: 1.2, roughness: 0.75 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0d0b08, roughness: 0.15 });
     const head = new THREE.Group(); head.position.set(0, 0.25, -4.8); t.add(head);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 1.6, 9), skin); neck.rotation.x = Math.PI / 2; neck.position.z = -0.4; head.add(neck);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), skin); skull.scale.set(0.95, 0.85, 1.25); skull.position.set(0, 0.25, -1.5); head.add(skull);
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), skinPale); jaw.scale.set(0.75, 0.45, 0.9); jaw.position.set(0, -0.2, -1.85); head.add(jaw);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.7, 8), mat(api, 0x3e3a2a)); beak.rotation.x = -Math.PI / 2 - 0.35; beak.position.set(0, 0.05, -2.75); head.add(beak);
-    [-1, 1].forEach(sd => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), dark); e.position.set(sd * 0.72, 0.45, -2.05); head.add(e);
-      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 4, 0, Math.PI * 2, 0, 1.2), skinPale); lid.position.copy(e.position); lid.position.y += 0.04; head.add(lid); });
-    // Flippers: long front ones that row, small back ones
-    const fl = mat(api, 0x6c6a4e);
+    const neckGeo = new THREE.CylinderGeometry(0.75, 0.95, 1.6, 32, 8), np = neckGeo.attributes.position;
+    for (let k = 0; k < np.count; k++) {  // folds of loose skin round the neck
+      const y = np.getY(k), s = 1 + 0.05 * Math.sin(y * 9) * Math.cos(Math.atan2(np.getZ(k), np.getX(k)) * 3);
+      np.setX(k, np.getX(k) * s); np.setZ(k, np.getZ(k) * s);
+    }
+    neckGeo.computeVertexNormals();
+    const neck = new THREE.Mesh(neckGeo, skin); neck.rotation.x = Math.PI / 2; neck.position.z = -0.4; head.add(neck);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), skin); skull.scale.set(0.95, 0.85, 1.25); skull.position.set(0, 0.25, -1.5); head.add(skull);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), skinPale); jaw.scale.set(0.75, 0.45, 0.9); jaw.position.set(0, -0.2, -1.85); head.add(jaw);
+    const horn = smooth(api, 0x5a5238, { roughness: 0.45 });
+    const beak = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), horn); beak.scale.set(0.36, 0.3, 0.42); beak.position.set(0, 0.0, -2.55); head.add(beak);
+    const hookTip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 24), horn); hookTip.rotation.x = Math.PI - 0.6; hookTip.position.set(0, -0.12, -2.88); head.add(hookTip);
+    [-1, 1].forEach(sd => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), dark); e.position.set(sd * 0.72, 0.45, -2.05); head.add(e);
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 12, 0, Math.PI * 2, 0, 1.2), skinPale); lid.position.copy(e.position); lid.position.y += 0.04; head.add(lid);
+      const low = new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 12, 0, Math.PI * 2, 2.2, 0.94), skinPale); low.position.copy(e.position); head.add(low); });
+    // Flippers: long front ones that row, small back ones; tapered paddles edged with big scales
+    const flTex = scaleTex(api, [108, 106, 78], 1.5, 0.7), fl = smooth(api, 0xffffff, { map: flTex, bumpMap: flTex, bumpScale: 1.5, roughness: 0.75 });
     it.flips = [[-1, -2.6, 3.2, 1], [1, -2.6, 3.2, 1], [-1, 3.6, 1.4, 0.6], [1, 3.6, 1.4, 0.6]].map(([sd, z, len, w], k) => {
       const p = new THREE.Group(); p.position.set(sd * 3.1, -0.15, z); t.add(p);
-      const f = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 5), fl); f.scale.set(len, 0.16, w); f.position.x = sd * len * 0.85; f.rotation.y = sd * (k < 2 ? -0.45 : 0.6); p.add(f);
+      const geo = new THREE.SphereGeometry(1, 48, 24), gp = geo.attributes.position;
+      for (let j = 0; j < gp.count; j++) {  // thick at the root, thin and narrow at the tip, swept back
+        const u = (sd * gp.getX(j) + 1) / 2;  // 0 at the root, 1 at the tip
+        gp.setY(j, gp.getY(j) * (1.2 - 0.7 * u)); gp.setZ(j, gp.getZ(j) * (1.15 - 0.55 * u * u) + 0.25 * u * u);
+      }
+      geo.computeVertexNormals();
+      const f = new THREE.Mesh(geo, fl); f.scale.set(len, 0.16, w);
+      f.position.x = sd * len * 0.85; f.rotation.y = sd * (k < 2 ? -0.45 : 0.6); p.add(f);
       return { p, sd, front: k < 2 };
     });
     // Weed trailing off the back of the shell
@@ -585,38 +663,64 @@ registerMock({
 const NARWHAL_LEN = 7;
 function makeNarwhal(api, tusk = true) {  // faces -z, about 7 long, centred
   const { THREE } = api, g = new THREE.Group(); g.rotation.order = "YXZ";  // heading, then pitch, then the bank
-  const prof = [[0, 0.05], [0.25, 0.32], [1, 0.62], [2.2, 1.05], [3.6, 1.2], [5, 1.1], [6.1, 0.85], [6.7, 0.5], [7, 0]].map(([y, r]) => new THREE.Vector2(r, y));
-  const geo = new THREE.LatheGeometry(prof, 18).rotateX(-Math.PI / 2).translate(0, 0, NARWHAL_LEN / 2), pv = geo.attributes.position, cols = [];
+  // The body's profile, smoothed through a spline into many rings (a rounded melon at the front, a narrow tail stock)
+  const knots = [[0, 0], [0.08, 0.3], [0.4, 0.55], [1, 0.8], [2.2, 1.08], [3.6, 1.2], [5, 1.08], [6.1, 0.72], [6.7, 0.4], [7, 0.12]].map(([y, r]) => new THREE.Vector2(r, y));
+  const prof = new THREE.SplineCurve(knots).getPoints(api.lite ? 32 : 56);
+  const geo = new THREE.LatheGeometry(prof, api.lite ? 32 : 48).rotateX(-Math.PI / 2).translate(0, 0, NARWHAL_LEN / 2), pv = geo.attributes.position, cols = [];
   const dark = new THREE.Color(0x4b525a), pale = new THREE.Color(0xdfe3e2), c = new THREE.Color();
   for (let k = 0; k < pv.count; k++) {  // dark mottled back, pale spotted belly
     const y = pv.getY(k), x = pv.getX(k), z = pv.getZ(k), r = Math.hypot(x, y) || 1;
-    const spot = Math.sin(x * 9.1 + z * 3.7) * Math.sin(z * 5.3 - y * 7.7) > 0.35 ? 0.35 : 0;
+    const n = Math.sin(x * 9.1 + z * 3.7) * Math.sin(z * 5.3 - y * 7.7) + 0.5 * Math.sin(x * 17.3 - z * 11.1) * Math.sin(z * 13.7 + y * 15.3);
+    const spot = ease((n - 0.35) / 0.25) * 0.4;  // soft-edged mottles, small and large
     c.copy(pale).lerp(dark, ease((y / r + 0.4) / 1.1)).lerp(dark, spot * (1 - ease(y / r + 0.5)));
-    if (spot && y > 0) c.lerp(pale, 0.25);
+    if (spot && y > 0) c.lerp(pale, spot * 0.6);
     cols.push(c.r, c.g, c.b);
   }
   geo.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3)); geo.computeVertexNormals();
   const skin = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.4 });
   const body = new THREE.Mesh(geo, skin); body.frustumCulled = false; g.add(body);
-  const fin = mat(api, 0x4b525a);
+  const fin = new THREE.MeshPhysicalMaterial({ color: 0x4b525a, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.4 });
+  // The flukes: one crescent with swept-back tips and a notch in the middle of the trailing edge, thin and rounded
+  const fs = new THREE.Shape();
+  fs.moveTo(0, -0.15);
+  fs.bezierCurveTo(0.6, -0.1, 1.4, 0.05, 2.05, 0.75);  // leading edge out to the tip
+  fs.bezierCurveTo(1.6, 0.8, 1.0, 0.55, 0.45, 0.62);   // trailing edge back in
+  fs.quadraticCurveTo(0.12, 0.66, 0, 0.5);             // into the notch
+  fs.quadraticCurveTo(-0.12, 0.66, -0.45, 0.62);
+  fs.bezierCurveTo(-1.0, 0.55, -1.6, 0.8, -2.05, 0.75);
+  fs.bezierCurveTo(-1.4, 0.05, -0.6, -0.1, 0, -0.15);
+  const flukeGeo = new THREE.ExtrudeGeometry(fs, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 4, curveSegments: 24 })
+    .translate(0, 0, -0.02).rotateX(Math.PI / 2);  // flat in the narwhal's x-z, the tips out to the sides and aft
   const fluke = new THREE.Group(); fluke.position.z = 3.4; g.add(fluke);
+  const flukes = new THREE.Mesh(flukeGeo, fin); flukes.position.z = -0.05; fluke.add(flukes);
   const flippers = [-1, 1].map(sd => {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4), fin); f.scale.set(1.1, 0.1, 0.5); f.position.set(sd * 0.9, 0, 0.35); f.rotation.y = sd * 0.5; fluke.add(f);
     const pivot = new THREE.Group(); pivot.position.set(sd * 0.9, -0.38, -2); g.add(pivot);  // a flipper hinged at the body
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 4), fin); fl.scale.set(0.7, 0.1, 0.3); fl.position.set(sd * 0.4, -0.08, 0); fl.rotation.y = sd * 0.4; pivot.add(fl);
+    const geo = new THREE.SphereGeometry(1, 32, 16), fp = geo.attributes.position;
+    for (let j = 0; j < fp.count; j++) {  // a paddle: rounded, thinning and narrowing to the tip, swept back
+      const u = (sd * fp.getX(j) + 1) / 2;
+      fp.setZ(j, fp.getZ(j) * (1.1 - 0.6 * u) + 0.35 * u * u); fp.setY(j, fp.getY(j) * (1.2 - 0.6 * u));
+    }
+    geo.computeVertexNormals();
+    const fl = new THREE.Mesh(geo, fin); fl.scale.set(0.7, 0.1, 0.3); fl.position.set(sd * 0.4, -0.08, 0); fl.rotation.y = sd * 0.4; pivot.add(fl);
     return { pivot, sd };
   });
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 6, 4), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0x111111, roughness: 0.1, clearcoat: 1 }));
   const eyes = [-1, 1].map(sd => { const e = eye.clone(); e.position.set(sd * 0.82, 0.1, -2.75); g.add(e); return e; });
   let t = null, gleam = null;
   if (tusk) {
     // The tusk: a long cone with a helical groove (diagonal stripes wrapped round it), out of the left of the upper lip
-    const tex = api.canvasTexture(64, 256, (gg, w, h) => {
-      gg.fillStyle = "#f3ead2"; gg.fillRect(0, 0, w, h); gg.strokeStyle = "#b6a47e"; gg.lineWidth = 7;
-      for (let y = -h; y < h * 2; y += 22) { gg.beginPath(); gg.moveTo(0, y); gg.lineTo(w, y + 30); gg.stroke(); }
+    const tex = api.canvasTexture(256, 1024, (gg, w, h) => {
+      const gr = gg.createLinearGradient(0, 0, w, 0);  // ivory, a shade darker in the groove's shadow side
+      gr.addColorStop(0, "#f6eed8"); gr.addColorStop(0.5, "#efe4c6"); gr.addColorStop(1, "#f6eed8");
+      gg.fillStyle = gr; gg.fillRect(0, 0, w, h);
+      for (let y = -h; y < h * 2; y += 88) {  // the helical groove: a dark line with a pale lip beside it
+        gg.strokeStyle = "rgba(150,128,88,0.9)"; gg.lineWidth = 16; gg.beginPath(); gg.moveTo(0, y); gg.lineTo(w, y + 120); gg.stroke();
+        gg.strokeStyle = "rgba(255,252,240,0.7)"; gg.lineWidth = 6; gg.beginPath(); gg.moveTo(0, y + 14); gg.lineTo(w, y + 134); gg.stroke();
+      }
+      for (let k = 0; k < 400; k++) { gg.fillStyle = `rgba(170,150,110,${Math.random() * 0.15})`; gg.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 4 + Math.random() * 16); }
     });
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 3);
-    t = new THREE.Mesh(new THREE.ConeGeometry(0.17, 5.2, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -2.6), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.15, emissive: 0xfff4d0, emissiveIntensity: 0 }));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 3); tex.anisotropy = 8;
+    t = new THREE.Mesh(new THREE.ConeGeometry(0.17, 5.2, 24, 16, true).rotateX(-Math.PI / 2).translate(0, 0, -2.6), new THREE.MeshStandardMaterial({ map: tex, bumpMap: tex, bumpScale: 1.5, roughness: 0.35, metalness: 0.15, emissive: 0xfff4d0, emissiveIntensity: 0 }));
     t.position.set(-0.22, 0.05, -3.4); g.add(t);
     gleam = glowSprite(api, 0xfff8e0, 1.8, 0); t.add(gleam);
   }
@@ -872,28 +976,5 @@ registerMock({
       }
       k.note("sunfish bubbles"); return 1 + Math.random() * 0.8;
     };
-  },
-});
-
-// ---- 7. The rarity line on a highlighted card: a Leviathan sailed past (no shot), its card gilded and marked rare -------
-const RARE_FACTS = "Every episode, start to finish: 75 of 75 · finished 14 March";
-registerMock({
-  id: "rarity-card", title: "Rarity line on a highlighted card", tier: "loud",
-  card: { kicker: "Achievement · Leviathan", title: "Battlestar Galactica", facts: RARE_FACTS, emblem: "3<small>crews</small>" },
-  off: 36, range: 8, side: -1,
-  build(api, it) {
-    const w = api.model("whale");
-    if (!w) return;
-    it.group.add(w); it.whale = w; it.head = w;
-    if (api.MODELS.whale.animations?.length) { const mx = new api.THREE.AnimationMixer(w); mx.clipAction(api.MODELS.whale.animations[0]).setLoop(api.THREE.LoopPingPong).play(); api.mixers.push(mx); }
-  },
-  animate(api, it) {
-    settle(api, it);
-    if (it.whale) { const T = api.time; it.whale.position.set(0, -1.6 + Math.sin(T * 0.6) * 0.5, -Math.sin(T * 0.1) * 4); it.whale.rotation.set(Math.cos(T * 0.6) * 0.06, Math.PI, 0); }
-    rarityLine(api, RARE_FACTS, "Only 3 crews on the server managed this", true);
-  },
-  water(api, it, dt) {
-    if (!it.whale) return;
-    if ((it.blowT = (it.blowT ?? 2) - dt) < 0) { it.blowT = 5; const p = it.whale.getWorldPosition(vs(api)[2]); api.spray(50 * api.WET, p.x, p.z, api.seaHeight(p.x, p.z) + 1, 0.5, 9, 0.6); api.churn(p.x, p.z, 0.5, 4); }
   },
 });
