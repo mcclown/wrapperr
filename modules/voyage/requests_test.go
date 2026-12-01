@@ -45,7 +45,7 @@ func TestTreasureHuntAndSupplyBoats(t *testing.T) {
 		t.Fatalf("sealed crate: %+v", sealed)
 	}
 	cargo := all["cargo"]
-	if len(cargo) != 1 || cargo[0].N != 4 || len(cargo[0].Days) != 4 || cargo[0].Days[0] != 9 || cargo[0].Tier != "ambient" {
+	if len(cargo) != 1 || cargo[0].N != 4 || len(cargo[0].Days) != 4 || cargo[0].Days[0] != 9 || cargo[0].Day != 49 || cargo[0].Tier != "ambient" {
 		t.Fatalf("cargo hold: %+v", cargo)
 	}
 }

@@ -147,8 +147,8 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 			Landed: ref(day(q.Arrived)), Tier: "ambient"})
 		break
 	}
-	// The cargo hold: a crate on deck for every request that arrived, from the first arrival on (a show that was
-	// there before it was asked for, from the asking)
+	// The cargo hold: a crate on deck for every request that arrived, each from its day (a show that was there before
+	// it was asked for, from the asking); its card comes with the last
 	var days []int
 	for _, q := range requests {
 		if q.UserID == user && q.Arrived > 0 && max(q.Arrived, q.Asked) >= start {
@@ -157,7 +157,7 @@ func requestScenes(user int, sessions []analysis.Session, a analysis.Analysis, o
 	}
 	if len(days) > 0 {
 		sort.Ints(days)
-		out = append(out, Creature{Kind: "cargo", Day: days[0], N: float64(len(days)), Days: days[:min(len(days), r.Cargo)], Tier: "ambient"})
+		out = append(out, Creature{Kind: "cargo", Day: days[len(days)-1], N: float64(len(days)), Days: days[:min(len(days), r.Cargo)], Tier: "ambient"})
 	}
 	return out
 }

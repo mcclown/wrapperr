@@ -109,14 +109,25 @@ should try it again. Only the titles with the most hours have `art`.
 | `oldsalt` | 3+ films from before 1980 watched | old films | `t`: the oldest; `day`: when it was first watched; `of`: the year (1980) |
 | `pearl` | the best-rated title watched an hour or more of, rated 9.5+ by critics and audiences alike, that 2 or fewer others on the server watched (never a title another sighting stands for); `loud` | its audience rating | `score`: its critic rating; `of`: how many others watched it; `day`: its peak day |
 | `albatross` | among the 3 crews with the widest range of genres watched (ties included) | genres | `of`: genres watched on the server at all; `day`: when its last new genre was first watched |
+| `flagship` | a title the account was first on the server to request, now among the server's 10 most watched (by accounts) and followed by 2+ others | its place | `of`: others who watched it; `day`: when it arrived |
+| `spoils` | shared the spoils: a title the account was first to request that 8+ others watched after the request | others who watched | `hours`: their hours of it; `day`: when it arrived |
+| `treasure` | the treasure hunt: a request first watched within 24 hours of arriving in Plex (a show only when the request brought it in), the quickest | hours from arriving to watching | `from`: the day it was requested; `landed`: the day it arrived; `day`: the day it was watched |
+| `supply` | a request arriving, up to 3 (those watched most); `loud` | hours watched | `day`: when it arrived |
+| `sealed` | the sealed crate: the earliest request that arrived 30+ days before the account's last play and was never played; `ambient` | days since it arrived | `landed`: the day it arrived; `day`: 30 days after |
+| `cargo` | the cargo hold: a crate for every request that arrived; `ambient` | requests arrived | `days`: each crate's day (up to 30 drawn); `day`: the last arrival; `t` is null |
+
+The request sightings come from Seerr (when it is on): the period's requests, read at most every 10 minutes, matched
+to Plex accounts (unmatched and ignored requesters are left out) and to titles by Plex rating key. Credit for the
+flagship and the spoils goes to a title's first requester only. A title has at most one request sighting. The
+static export reads Seerr as it runs, as the server does.
 
 Of the kraken, serpent, whales, first to chart, wrecks and ghost ships there is one per title at most, in that
 order of priority; the twin's, the midnight watch's and the longest sitting's titles can also be one of theirs. The
 first wreck and the first ghost ship met are `cine`; the rest of those are `loud`.
 
 Achievements (whose cards can carry `held`): `whale`, `chart`, `line`, `winds`, `midnight`, `sitting`, `oldsalt`,
-`pearl`, `albatross`, and the `narwhal` itself. The narwhal can stand for any of them but the line and the albatross
-(which goes to a set number of crews).
+`pearl`, `albatross`, `flagship`, `spoils`, `treasure`, and the `narwhal` itself. The narwhal can stand for any of
+them but the line, the albatross and the flagship (which go to set numbers of crews).
 
 A voyage has at most 12 crew's-eye shots: past that, its commonest `cine` sightings (by how many crews on the server
 found one of that kind) become `loud`, the narwhal and the rarest keeping theirs.
@@ -158,6 +169,12 @@ apply, and a rule missing from it or out of range takes its default. Saving it r
 | `old_salt_films`, `old_salt_before` | 3, 1980 | the old salt's films, and the year they were released before |
 | `pearl_rating`, `pearl_hours`, `pearl_others` | 9.5, 1, 2 | the rare pearl's ratings (critics and audiences alike), hours watched and most others who saw it |
 | `albatross` | 3 | how many crews (ties included) with the widest range of genres get the albatross (0 for none) |
+| `treasure_hours` | 24 | the treasure hunt's most hours from arriving to being watched |
+| `spoils_crews` | 8 | shared the spoils: other crews who watched it, at least |
+| `flagship_top` | 10 | the flagship: among the server's most watched, this many |
+| `supply_boats` | 3 | supply boats a voyage gets at most (0 for none) |
+| `sealed_days` | 30 | the sealed crate: days from arriving to the account's last play, at least |
+| `cargo` | 30 | crates drawn in the cargo hold, at most |
 
 `POST /api/get/voyage-rules` (admin) answers with the rules, their defaults and the report the admin page shows: how
 many crews sailed, who found each kind of sighting (Plex usernames), what the narwhal stands for and each voyage's

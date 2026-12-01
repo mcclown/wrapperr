@@ -1,10 +1,19 @@
-// Seerr request scenes: rewards for asking the server for a title (see README.md for the contract and api).
-// Placeholder data: the posters (and their titles) are borrowed from the voyage's own, and every count is made up.
+// The scenes of the Seerr request sightings: the treasure hunt, shared the spoils, the flagship, the supply boat, the
+// cargo hold and the sealed crate. Each is a scene as in mock/README.md, for its creature kind, with its card drawn from
+// the creature (it.c) and a sample for mock mode. Counts only on cards, never names; crates carry the request's own
+// poster, never another title's.
 
-const V = window.VOYAGE, OWN = (V?.titles || []).filter(t => t.poster).map(t => [V.imageBase + t.poster, t.name]);
-const borrow = i => OWN.length ? OWN[i % OWN.length] : [null, "A requested title"];
-const POSTER = { martian: borrow(0), spidey: borrow(1), knight: borrow(2), housemaid: borrow(3), wolves: borrow(4) };
-const LABELS = Array.from({ length: 10 }, (_, i) => borrow(i)[0]);
+const SCENES = [];
+const registerScene = scene => SCENES.push(scene);
+export default SCENES;
+
+// A sighting's title and its poster (a URL, or null without one)
+const titleOf = (api, c) => (c.t === null || c.t === undefined ? null : api.doc.titles[c.t]) || null;
+const posterOf = (api, c) => { const p = titleOf(api, c)?.poster; return p ? api.doc.imageBase + p : null; };
+const nameOf = (api, c, none) => titleOf(api, c)?.name || none;
+const crews = n => `${n} ${n === 1 ? "crew" : "crews"}`;
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
 const DECK = 1.45, QDECK = 3.25;  // the main and quarter decks' heights in the ship's frame
 // The quarterdeck's aft corner: where the chase shot sees a crate on deck. Its bulwarks' inner faces are at x 2.34 and
 // z 8.0 (the transom), so a crate a metre across, turned a little, stands clear of both
@@ -252,9 +261,15 @@ function grapnel(api) {
   }
   return g;
 }
-registerMock({
-  id: "treasure-hunt", title: "Treasure hunt (Seerr)", tier: "cine",
-  card: { kicker: "Achievement · Treasure hunt", title: POSTER.martian[1], facts: "Requested 2 Mar · arrived 9 Mar · watched that same evening", poster: POSTER.martian[0] },
+registerScene({
+  kind: "treasure", id: "treasure-hunt", title: "Treasure hunt (Seerr)", tier: "cine",
+  sample: { n: 3.5, from: 2, landed: 9, t: 0, held: 8 },
+  card: {
+    kicker: "Achievement · Treasure hunt", title: (it, api) => nameOf(api, it.c, "Your request"), poster: (it, api) => posterOf(api, it.c),
+    emblem: it => `${Math.round(it.c.n)}<small>hours</small>`,
+    facts: (it, api) => `Requested ${api.short(it.c.from)} · arrived ${api.short(it.c.landed)} · ` +
+      (it.c.n < 1 ? "watched within the hour" : `watched ${Math.round(it.c.n)} ${Math.round(it.c.n) === 1 ? "hour" : "hours"} later`),
+  },
   off: 11, part: 0.4, stirR: 7, look: -4, crew: [2.1, 5.7, 6.2],
   build(api, it) {
     const T = api.THREE, s = it.side;
@@ -263,7 +278,7 @@ registerMock({
     it.line = rope(api, it.group, 14); it.line.hide();
     it.head = new T.Object3D(); it.group.add(it.head);
     // The poster rises out of the gold, glowing
-    const pm = new T.MeshBasicMaterial({ map: posterTex(api, POSTER.martian[0]), transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
+    const pm = new T.MeshBasicMaterial({ map: posterTex(api, posterOf(api, it.c)), transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false });
     it.poster = new T.Mesh(new T.PlaneGeometry(0.9, 1.35), pm); it.group.add(it.poster);
     it.posterGlow = glow(api, 0xffd27a, 3.2); it.group.add(it.posterGlow);
     it.coins = Array.from({ length: api.lite ? 6 : 12 }, () => {
@@ -366,7 +381,6 @@ registerMock({
 // out), surging on each stroke and coasting into place. A cargo boom on the rail over each berth hoists a crate off the
 // deck, swings it out and lowers it into the boat's sheets, one boat after another, and the boat dips under it. Each
 // crew cheers as theirs lands; then all toss oars in salute and peel away, rowing off as we sail on.
-const SPOILS = { crews: 5, hours: 62 };
 const SP_LEN = 3.2, SP_CRATE = 0.55;
 // Each boat's berth in the ship's frame [out, aft] (its middle), clear of the bow wave's foam, and where its crate goes:
 // the stern sheets (+1) or, for the two aft, under the quarter and astern, the bow sheets (-1)
@@ -458,9 +472,14 @@ function spBoom(api, parent, base, R, H) {
   const heel = new T.Mesh(new T.CylinderGeometry(0.1, 0.12, 0.25, 8), IRON(api)); g.add(heel);
   return g;
 }
-registerMock({
-  id: "shared-spoils", title: "Shared the spoils (Seerr)", tier: "cine", hidden: false,
-  card: { kicker: "Achievement · Shared the spoils", title: POSTER.spidey[1], facts: `${SPOILS.crews} crews enjoyed your haul · ${SPOILS.hours} h between them`, poster: POSTER.spidey[0] },
+registerScene({
+  kind: "spoils", id: "shared-spoils", title: "Shared the spoils (Seerr)", tier: "cine", hidden: false,
+  sample: { n: 9, hours: 62, t: 0, held: 4 },
+  card: {
+    kicker: "Achievement · Shared the spoils", title: (it, api) => nameOf(api, it.c, "Your haul"), poster: (it, api) => posterOf(api, it.c),
+    emblem: it => `${it.c.n}<small>crews</small>`,
+    facts: it => `You asked for it first · ${crews(it.c.n)} enjoyed your haul · ${Math.round(it.c.hours ?? 0)} h between them`,
+  },
   off: 6, crew: [12.5, 5.2, -6.5], look: -4.6,
   build(api, it) {
     const T = api.THREE, s = it.side;
@@ -480,7 +499,7 @@ registerMock({
       b.azIn = b.azOut + s * 2.2;  // and stowed inboard, over the deck
       b.boom = spBoom(api, it.deck, { x: s * rail.x, y: rail.y, z: rail.z }, b.R, b.H); b.boom.rotation.y = b.azIn; b.boom.visible = false;
       b.rail = rail;
-      b.cargo = crate(api, SP_CRATE, LABELS[(i + 1) % LABELS.length], { lashed: true }); b.cargo.visible = false; it.group.add(b.cargo);
+      b.cargo = crate(api, SP_CRATE, posterOf(api, it.c), { lashed: true }); b.cargo.visible = false; it.group.add(b.cargo);
       b.line = rope(api, it.group, 6); b.line.hide();
       b.hook = new T.Mesh(new T.BoxGeometry(0.08, 0.12, 0.08), IRON(api)); b.hook.visible = false; it.group.add(b.hook);
       b.cheerAt = SP_T.crate(i) + SP_LAND + 0.12 + ((i * 0.53) % 0.3); b.cheerTo = 5.1 + ((i * 0.41) % 0.2);
@@ -681,7 +700,6 @@ registerMock({
 
 // ---- 3. Flagship of the armada: a trail of lanterns in our wake, and a fleet following it ---------------------------
 // (alternatives considered: a lighthouse we lit with ships converging on it; ships falling in behind one by one)
-const TRAIL = { rank: "3rd", crews: 14 };
 function lanternBuoy(api) {
   const T = api.THREE, g = new T.Group();
   const flt = new T.Mesh(new T.CylinderGeometry(0.45, 0.35, 0.6, 10), mat(api, "buoyRed", T => new T.MeshStandardMaterial({ color: 0xb8352a, roughness: 0.7 })));
@@ -694,9 +712,14 @@ function lanternBuoy(api) {
   const gl = glow(api, 0xffc060, 3.2); gl.position.y = 1.75; g.add(gl);
   return { g, lit, gl, on: 0 };
 }
-registerMock({
-  id: "flagship", title: "Flagship of the armada (Seerr)", tier: "cine", hidden: false,
-  card: { kicker: "Achievement · Flagship of the armada", title: POSTER.knight[1], facts: `Your request became the server's ${TRAIL.rank} most-watched · ${TRAIL.crews} crews followed in your wake`, poster: POSTER.knight[0] },
+registerScene({
+  kind: "flagship", id: "flagship", title: "Flagship of the armada (Seerr)", tier: "cine", hidden: false,
+  sample: { n: 3, of: 14, t: 0, held: 4 },
+  card: {
+    kicker: "Achievement · Flagship of the armada", title: (it, api) => nameOf(api, it.c, "Your request"), poster: (it, api) => posterOf(api, it.c),
+    emblem: it => `${ordinal(it.c.n)}<small>most watched</small>`,
+    facts: it => `You asked for it first, and it became YarrFlix's ${ordinal(it.c.n)} most watched · ${crews(it.c.of)} followed in your wake`,
+  },
   off: 4, crew: [2.4, 7.2, 9.0], look: -4,
   build(api, it) {
     const T = api.THREE;
@@ -791,16 +814,20 @@ registerMock({
 // ---- 4. Supply boat: a tender rows out with the day's delivery and it is swung aboard ----------------------------
 // Played on its own clock from the moment it comes into view (about 5 s), keeping pace with the ship
 function supplyStart(api, it, dd) { if (it.T === undefined && dd > -1.4 && dd < 4) it.T = 0; }
-registerMock({
-  id: "supply-boat", title: "Supply boat (Seerr)", tier: "loud",
-  card: { kicker: "Supply boat", title: `Delivered: ${POSTER.housemaid[1]}`, facts: "Your request arrived in Plex today", poster: POSTER.housemaid[0] },
+registerScene({
+  kind: "supply", id: "supply-boat", title: "Supply boat (Seerr)", tier: "loud",
+  sample: { n: 4.2, t: 0 },
+  card: {
+    kicker: "Supply boat", title: (it, api) => `Delivered: ${nameOf(api, it.c, "your request")}`, poster: (it, api) => posterOf(api, it.c),
+    facts: (it, api) => `Your request arrived in Plex on ${api.short(it.c.day)}`,
+  },
   off: 6, side: 1, range: 12,
   build(api, it) {
     const T = api.THREE;
     it.s = it.side;
     it.boat = rowboat(api, 5.2, 0x2f6d9a, { rowers: 2, flag: 0xe8b33c });
     it.group.add(it.boat.g);
-    it.box = crate(api, 1.0, POSTER.housemaid[0], { lashed: true }); it.group.add(it.box);
+    it.box = crate(api, 1.0, posterOf(api, it.c), { lashed: true }); it.group.add(it.box);
     it.line = rope(api, it.group, 6); it.line.hide();
     it.deck = onShip(api, it);
     it.v = new T.Vector3(); it.w = new T.Vector3();
@@ -838,6 +865,7 @@ registerMock({
     } else if (it.box.parent !== it.deck) {  // landed: it rides with the ship from here
       it.line.hide(); it.deck.add(it.box); it.box.position.set(...QD_SLOT(s)); it.box.rotation.set(0, 0.15, 0); it.landed = true;
     }
+    if (it.landed) it.box.visible = T < 8;  // stowed below once the boat has gone (the cargo hold keeps the count)
   },
   water(api, it, dt) {
     if (it.T === undefined) return;
@@ -857,33 +885,49 @@ registerMock({
 // cameras (aft, on the quarterdeck, and at the bow) stay clear
 const HOLD = [[1.7, 7.42, 0, QDECK], [-1.7, 7.42, 0, QDECK], [1.7, 6.45, 0, QDECK], [-1.7, 6.45, 0, QDECK]];  // [x, z, level, deck] in the ship's frame, in order
 for (const lv of [0, 1, 2]) for (const z of [-3.4, -2.3, 2.5, 3.4, -1.2]) for (const x of [1.35, -1.35]) HOLD.push([x - Math.sign(x) * lv * 0.06, z, lv, DECK]);
-function cargoHold(n) {
+// The real scene and, for mock mode only, the hold with 2, 10 and 30 crates
+function cargoHold(n, mockOnly) {
   return {
-    id: `cargo-hold-${n}`, title: `Cargo hold, ${n} crates (Seerr)`, tier: "ambient", range: 400, off: 10,
-    card: { kicker: "Cargo hold", title: `${n} requests delivered`, facts: "A crate on deck for every title you asked for this year" },
+    kind: "cargo", id: n ? `cargo-hold-${n}` : "cargo-hold", title: `Cargo hold${n ? `, ${n} crates` : ""} (Seerr)`, tier: "ambient", range: 400, off: 10, mockOnly,
+    sample: { n: n || 10, days: Array.from({ length: n || 10 }, () => 0) },
+    card: {
+      kicker: "Cargo hold", title: it => `${it.c.n} ${it.c.n === 1 ? "request" : "requests"} delivered`,
+      emblem: it => `${it.c.n}<small>crates</small>`,
+      facts: () => "A crate on deck for every title you asked for that arrived this year",
+    },
     build(api, it) {
       const T = api.THREE, deck = onShip(api, it), size = 0.95;
-      HOLD.slice(0, n).forEach(([x, z, lv, dy], i) => {
-        const poster = i % 3 === 0 ? LABELS[i % LABELS.length] : null;
-        const c = crate(api, size, poster, { top: lv === 2 || (n <= 10), side: true, lashed: false });
+      const days = it.c.days?.length ? it.c.days : Array.from({ length: it.c.n || 0 }, () => 0), count = Math.min(days.length, HOLD.length);
+      it.days = days; it.crates = [];
+      HOLD.slice(0, count).forEach(([x, z, lv, dy], i) => {
+        const c = crate(api, size, null, { top: lv === 2 || count <= 10, side: true, lashed: false });
         c.position.set(x, dy + lv * (c.userData.h + 0.01), z); c.rotation.y = Math.sin(i * 7.1) * 0.06;
-        deck.add(c);
+        deck.add(c); it.crates.push(c);
       });
-      // Lashings over each stack, from the deck up and over
+      // Lashings over each stack, from the deck up and over, once its first crate is aboard
       const stacks = new Map();
-      HOLD.slice(0, n).forEach(([x, z, lv, dy]) => { const k = `${x}:${z}:${dy}`; stacks.set(k, Math.max(stacks.get(k) ?? 0, lv + 1)); });
-      for (const [k, h] of stacks) {
-        const [x, z, DECK] = k.split(":").map(Number), sx = Math.sign(x), top = h * 0.82;
+      HOLD.slice(0, count).forEach(([x, z, lv, dy], i) => {
+        const k = `${x}:${z}:${dy}`, st = stacks.get(k) ?? { h: 0, first: i };
+        st.h = Math.max(st.h, lv + 1); stacks.set(k, st);
+      });
+      it.lashings = [];
+      for (const [k, st] of stacks) {
+        const [x, z, DECK] = k.split(":").map(Number), sx = Math.sign(x), top = st.h * 0.82, g = new T.Group();
         for (const dz of [-0.26, 0.26]) {
-          const side = new T.Mesh(new T.BoxGeometry(0.04, top, 0.04), ROPE(api)); side.position.set(x - sx * 0.48, DECK + top / 2, z + dz); deck.add(side);
-          const lid = new T.Mesh(new T.BoxGeometry(0.98, 0.04, 0.04), ROPE(api)); lid.position.set(x, DECK + top + 0.02, z + dz); deck.add(lid);
+          const side = new T.Mesh(new T.BoxGeometry(0.04, top, 0.04), ROPE(api)); side.position.set(x - sx * 0.48, DECK + top / 2, z + dz); g.add(side);
+          const lid = new T.Mesh(new T.BoxGeometry(0.98, 0.04, 0.04), ROPE(api)); lid.position.set(x, DECK + top + 0.02, z + dz); g.add(lid);
         }
+        deck.add(g); it.lashings.push({ g, first: st.first });
       }
     },
-    animate() {},
+    animate(api, it) {  // each crate aboard from the day its request arrived
+      it.crates.forEach((c, i) => { c.visible = api.day >= it.days[i]; });
+      for (const l of it.lashings) l.g.visible = api.day >= it.days[l.first];
+    },
   };
 }
-for (const n of [2, 10, 30]) registerMock(cargoHold(n));
+registerScene(cargoHold(0));
+for (const n of [2, 10, 30]) registerScene(cargoHold(n, true));
 
 // ---- 6. Sealed crate: a delivered request never opened, drifting past with a gull aboard --------------------------
 function gull(api) {
@@ -904,13 +948,17 @@ function gull(api) {
   for (const sd of [1, -1]) { const l = new T.Mesh(new T.CylinderGeometry(0.02, 0.02, 0.22, 4), mat(api, "gullL", T => new T.MeshStandardMaterial({ color: 0xe0803a }))); l.position.set(sd * 0.09, 0.1, 0); g.add(l); }
   return { g, head, wings };
 }
-registerMock({
-  id: "sealed-crate", title: "Sealed crate (Seerr)", tier: "ambient",
-  card: { kicker: "Flotsam · Still sealed", title: POSTER.wolves[1], facts: "Your request came in a few weeks back · no rush, it'll keep", poster: POSTER.wolves[0] },
+registerScene({
+  kind: "sealed", id: "sealed-crate", title: "Sealed crate (Seerr)", tier: "ambient",
+  sample: { n: 48, landed: 0, t: 0 },
+  card: {
+    kicker: "Flotsam · Still sealed", title: (it, api) => nameOf(api, it.c, "Your request"), poster: (it, api) => posterOf(api, it.c),
+    facts: (it, api) => `Your request arrived ${api.short(it.c.landed)} · ${it.c.n} days on, still sealed · no rush, it'll keep`,
+  },
   off: 9, side: 1, range: 8,
   build(api, it) {
     const T = api.THREE;
-    it.box = crate(api, 1.8, POSTER.wolves[0], { sealed: true, top: false }); it.group.add(it.box);
+    it.box = crate(api, 1.8, posterOf(api, it.c), { sealed: true, top: false }); it.group.add(it.box);
     it.box.rotation.y = -0.5 * it.side;  // its label turned towards the course and the ship coming up
     it.bird = gull(api); it.bird.g.scale.setScalar(1.5); it.bird.g.position.y = it.box.userData.h; it.bird.g.rotation.y = 2.4; it.box.add(it.bird.g);
     it.flapAt = 3;
