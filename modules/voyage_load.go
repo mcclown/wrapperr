@@ -30,6 +30,7 @@ type voyageSources struct {
 	metadata map[string]models.PlexMetadata
 	events   voyage.Events
 	inactive map[int]bool
+	requests []voyage.Request // everyone's Seerr requests (nil without Seerr)
 	rules    voyage.Rules
 	fleet    *voyage.Fleet // everyone's sightings, for the rarity counts and the narwhal
 }
@@ -85,6 +86,7 @@ func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (bu
 			Inactive:  sea.inactive,
 			Rules:     sea.rules,
 			Fleet:     sea.fleet,
+			Requests:  sea.requests,
 			Generated: time.Now(),
 			ImageBase: voyageImageBase(config),
 			Images:    config.WrapperrCustomize.EnablePosters,
@@ -124,10 +126,11 @@ func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
 			}
 		}
 		rules := VoyageRules()
+		requests := voyageRequests(voyageSeerrRequests(config), users, a)
 		fleet := voyage.NewFleet(a, func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
 			return TitleMetadata(metadata, title)
-		}, inactive, rules)
-		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive, rules: rules, fleet: fleet}
+		}, inactive, rules, requests)
+		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive, requests: requests, rules: rules, fleet: fleet}
 		voyages.fingerprint, voyages.built = fingerprint, map[int]builtVoyage{}
 	}
 	return voyages.sea, nil
@@ -198,6 +201,6 @@ func voyageFingerprint(config models.WrapperrConfig) (string, []models.WrapperrU
 		}
 		day = time.Now().In(zone).Format("2006-01-02")
 	}
-	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day,
+	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day, seerrDigest(voyageSeerrRequests(config)),
 		voyageImageBase(config), strconv.FormatBool(config.WrapperrCustomize.EnablePosters)}, "|"), users, nil
 }
