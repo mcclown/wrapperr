@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -106,8 +107,25 @@ func SeerrTestConnection(seerrConfig models.SeerrConfig) (bool, error) {
 	return user.ID != 0, nil
 }
 
-// Retrieves every request created at or after the given start time, newest first.
+// Retrieves the first requests (see firstRequests) created at or after the given start time, newest first. Every
+// request since the server began is read, so a request asked again in the period for something asked before it is
+// known to be a repeat.
 func SeerrGetRequests(seerrConfig models.SeerrConfig, start time.Time) ([]models.SeerrRequest, error) {
+	all, err := seerrAllRequests(seerrConfig)
+	if err != nil {
+		return nil, err
+	}
+	requests := []models.SeerrRequest{}
+	for _, request := range firstRequests(all) {
+		if !request.CreatedAt.Before(start) {
+			requests = append(requests, request)
+		}
+	}
+	return requests, nil
+}
+
+// seerrAllRequests retrieves every request Seerr has, newest first
+func seerrAllRequests(seerrConfig models.SeerrConfig) ([]models.SeerrRequest, error) {
 	requests := []models.SeerrRequest{}
 
 	for page := 0; page < seerrMaxPages; page++ {
@@ -130,20 +148,76 @@ func SeerrGetRequests(seerrConfig models.SeerrConfig, start time.Time) ([]models
 			return nil, errors.New("Failed to parse Seerr requests.")
 		}
 
-		reachedStart := false
-		for _, request := range reply.Results {
-			if request.CreatedAt.Before(start) {
-				reachedStart = true
-				break
-			}
-			requests = append(requests, request)
-		}
+		requests = append(requests, reply.Results...)
 
-		if reachedStart || len(reply.Results) < seerrPageSize || (page+1)*seerrPageSize >= reply.PageInfo.Results {
+		if len(reply.Results) < seerrPageSize || (page+1)*seerrPageSize >= reply.PageInfo.Results {
 			return requests, nil
 		}
 	}
 
 	log.Println("Stopped paging Seerr requests after " + strconv.Itoa(seerrMaxPages) + " pages.")
 	return requests, nil
+}
+
+// firstRequests keeps only the first request for each title, in the order given. Seerr takes a new request for a
+// movie once it is no longer in Plex (a copy deleted or replaced), and a 4K request is for the same movie, so the
+// requests after the first are repeats. For a show, a request counts for the seasons nobody had asked for before it
+// (its seasons are cut down to those), and is dropped when there are none left. A request naming no season asks for
+// the whole show: it counts only when it is the show's first.
+func firstRequests(requests []models.SeerrRequest) []models.SeerrRequest {
+	const wholeShowAsked = -1
+	ordered := append([]models.SeerrRequest(nil), requests...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		if !ordered[i].CreatedAt.Equal(ordered[j].CreatedAt) {
+			return ordered[i].CreatedAt.Before(ordered[j].CreatedAt)
+		}
+		return ordered[i].ID < ordered[j].ID
+	})
+
+	kept := map[int][]models.SeerrRequestSeason{} // request ID -> the seasons it counts for (nil for a movie)
+	asked := map[string]map[int]bool{}            // title -> the seasons asked for (wholeShowAsked for a movie or a whole show)
+	for _, request := range ordered {
+		title := seerrTitleKey(request)
+		if asked[title] == nil {
+			asked[title] = map[int]bool{}
+		}
+		if asked[title][wholeShowAsked] {
+			continue
+		}
+		if request.Media.MediaType != "tv" || len(request.Seasons) == 0 {
+			if len(asked[title]) > 0 {
+				continue // the whole show, after some seasons: which seasons are new is unknown
+			}
+			asked[title][wholeShowAsked] = true
+			kept[request.ID] = request.Seasons
+			continue
+		}
+		fresh := []models.SeerrRequestSeason{}
+		for _, season := range request.Seasons {
+			if !asked[title][season.SeasonNumber] {
+				asked[title][season.SeasonNumber] = true
+				fresh = append(fresh, season)
+			}
+		}
+		if len(fresh) > 0 {
+			kept[request.ID] = fresh
+		}
+	}
+
+	out := []models.SeerrRequest{}
+	for _, request := range requests {
+		if seasons, ok := kept[request.ID]; ok {
+			request.Seasons = seasons
+			out = append(out, request)
+		}
+	}
+	return out
+}
+
+// seerrTitleKey names a request's title: its type and TMDB ID (Seerr's media row, should it have no TMDB ID)
+func seerrTitleKey(request models.SeerrRequest) string {
+	if request.Media.TmdbID != 0 {
+		return request.Media.MediaType + ":" + strconv.Itoa(request.Media.TmdbID)
+	}
+	return "media:" + strconv.Itoa(request.Media.ID)
 }
