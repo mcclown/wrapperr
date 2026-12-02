@@ -1,6 +1,10 @@
 package modules
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -57,4 +61,73 @@ func TestFirstRequests(t *testing.T) {
 	if len(requests[2].Seasons) != 2 {
 		t.Error("the requests given were changed")
 	}
+}
+
+func TestFirstRequestsDeclinedSeasonlessAndUnknown(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	movie := models.SeerrMedia{ID: 1, MediaType: "movie", TmdbID: 100}
+	show := models.SeerrMedia{ID: 2, MediaType: "tv", TmdbID: 200}
+	requests := []models.SeerrRequest{
+		{ID: 8, CreatedAt: day(8), Media: show},                                                          // no season again: dropped
+		{ID: 7, CreatedAt: day(7), Media: show, Seasons: []models.SeerrRequestSeason{{SeasonNumber: 2}}}, // after one naming no season: kept
+		{ID: 6, CreatedAt: day(6), Media: show},                                                          // no season, the show's first: kept
+		{ID: 5, CreatedAt: day(5), Media: models.SeerrMedia{}},                                           // no title known: its own
+		{ID: 4, CreatedAt: day(4), Media: models.SeerrMedia{}},                                           // no title known: its own
+		{ID: 3, CreatedAt: day(3), Media: movie, Status: seerrRequestDeclined},                           // declined after the approved one: a repeat
+		{ID: 2, CreatedAt: day(2), Media: movie},                                                         // approved after a declined one: kept
+		{ID: 1, CreatedAt: day(1), Media: movie, Status: seerrRequestDeclined},                           // declined: kept, but asks for nothing
+	}
+	want := map[int]bool{7: true, 6: true, 5: true, 4: true, 2: true, 1: true}
+	got := firstRequests(requests)
+	if len(got) != len(want) {
+		t.Fatalf("kept %d requests, want %d: %+v", len(got), len(want), got)
+	}
+	for _, r := range got {
+		if !want[r.ID] {
+			t.Errorf("request %d kept, want it dropped", r.ID)
+		}
+	}
+}
+
+func TestSeerrAllRequestsKeepsEachOnceAndNeedsTheWhole(t *testing.T) {
+	// Two pages where the second repeats the first's last request, as when one is made while paging
+	page := func(ids ...int) string {
+		out := `{"pageInfo":{"results":3},"results":[`
+		for i, id := range ids {
+			if i > 0 {
+				out += ","
+			}
+			out += `{"id":` + strconv.Itoa(id) + `,"createdAt":"2026-01-01T00:00:00Z","media":{"mediaType":"movie","tmdbId":` + strconv.Itoa(id) + `}}`
+		}
+		return out + "]}"
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("skip") == "0" {
+			w.Write([]byte(page(3, 2)))
+		} else {
+			w.Write([]byte(page(2, 1)))
+		}
+	}))
+	defer server.Close()
+	config := seerrTestConfig(t, server.URL)
+	requests, err := seerrAllRequestsPaged(config, 2, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 3 {
+		t.Fatalf("got %d requests, want 3 (each once): %+v", len(requests), requests)
+	}
+	if _, err := seerrAllRequestsPaged(config, 2, 1); err == nil {
+		t.Error("ran out of pages without an error")
+	}
+}
+
+// seerrTestConfig points Seerr's settings at a test server
+func seerrTestConfig(t *testing.T, address string) models.SeerrConfig {
+	u, err := url.Parse(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, _ := strconv.Atoi(u.Port())
+	return models.SeerrConfig{SeerrEnabled: true, SeerrIP: u.Hostname(), SeerrPort: port, SeerrApiKey: "test"}
 }

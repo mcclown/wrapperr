@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aunefyren/wrapperr/models"
@@ -111,7 +112,7 @@ func SeerrTestConnection(seerrConfig models.SeerrConfig) (bool, error) {
 // request since the server began is read, so a request asked again in the period for something asked before it is
 // known to be a repeat.
 func SeerrGetRequests(seerrConfig models.SeerrConfig, start time.Time) ([]models.SeerrRequest, error) {
-	all, err := seerrAllRequests(seerrConfig)
+	all, err := seerrHistoryRequests(seerrConfig)
 	if err != nil {
 		return nil, err
 	}
@@ -124,14 +125,51 @@ func SeerrGetRequests(seerrConfig models.SeerrConfig, start time.Time) ([]models
 	return requests, nil
 }
 
-// seerrAllRequests retrieves every request Seerr has, newest first
-func seerrAllRequests(seerrConfig models.SeerrConfig) ([]models.SeerrRequest, error) {
-	requests := []models.SeerrRequest{}
+// How long Seerr's request history is kept before it is read again
+const seerrHistoryTTL = 5 * time.Minute
 
-	for page := 0; page < seerrMaxPages; page++ {
+// seerrHistory keeps Seerr's whole request history for seerrHistoryTTL, shared by everyone who asks for requests (each
+// wrapped page, and the voyage), so the history isn't read again for each of them. One read runs at a time: whoever
+// asks while it runs waits for it and gets its result.
+var seerrHistory = struct {
+	sync.Mutex
+	at       time.Time
+	key      string // the settings it was read with
+	requests []models.SeerrRequest
+}{}
+
+// seerrHistoryRequests is Seerr's whole request history, newest first, read again once it is seerrHistoryTTL old or
+// the settings have changed. Callers mustn't change it.
+func seerrHistoryRequests(seerrConfig models.SeerrConfig) ([]models.SeerrRequest, error) {
+	key := seerrConfig.SeerrIP + "|" + strconv.Itoa(seerrConfig.SeerrPort) + "|" + seerrConfig.SeerrRoot + "|" +
+		strconv.FormatBool(seerrConfig.SeerrHttps) + "|" + seerrConfig.SeerrApiKey
+	seerrHistory.Lock()
+	defer seerrHistory.Unlock()
+	if seerrHistory.key == key && time.Since(seerrHistory.at) < seerrHistoryTTL {
+		return seerrHistory.requests, nil
+	}
+	requests, err := seerrAllRequests(seerrConfig)
+	if err != nil {
+		return nil, err
+	}
+	seerrHistory.at, seerrHistory.key, seerrHistory.requests = time.Now(), key, requests
+	return requests, nil
+}
+
+// seerrAllRequests reads every request Seerr has, newest first. A request seen twice (one created while paging shifts
+// the pages) is kept once. The history has to be whole for firstRequests, so running out of pages is an error.
+func seerrAllRequests(seerrConfig models.SeerrConfig) ([]models.SeerrRequest, error) {
+	return seerrAllRequestsPaged(seerrConfig, seerrPageSize, seerrMaxPages)
+}
+
+func seerrAllRequestsPaged(seerrConfig models.SeerrConfig, pageSize int, maxPages int) ([]models.SeerrRequest, error) {
+	requests := []models.SeerrRequest{}
+	seen := map[int]bool{}
+
+	for page := 0; page < maxPages; page++ {
 		parameters := url.Values{
-			"take":          {strconv.Itoa(seerrPageSize)},
-			"skip":          {strconv.Itoa(page * seerrPageSize)},
+			"take":          {strconv.Itoa(pageSize)},
+			"skip":          {strconv.Itoa(page * pageSize)},
 			"filter":        {"all"},
 			"sort":          {"added"},
 			"sortDirection": {"desc"},
@@ -148,24 +186,30 @@ func seerrAllRequests(seerrConfig models.SeerrConfig) ([]models.SeerrRequest, er
 			return nil, errors.New("Failed to parse Seerr requests.")
 		}
 
-		requests = append(requests, reply.Results...)
+		for _, request := range reply.Results {
+			if !seen[request.ID] {
+				seen[request.ID] = true
+				requests = append(requests, request)
+			}
+		}
 
-		if len(reply.Results) < seerrPageSize || (page+1)*seerrPageSize >= reply.PageInfo.Results {
+		if len(reply.Results) < pageSize || (page+1)*pageSize >= reply.PageInfo.Results {
 			return requests, nil
 		}
 	}
 
-	log.Println("Stopped paging Seerr requests after " + strconv.Itoa(seerrMaxPages) + " pages.")
-	return requests, nil
+	log.Println("Stopped paging Seerr requests after " + strconv.Itoa(maxPages) + " pages.")
+	return nil, errors.New("Seerr has more requests than Wrapperr reads (" + strconv.Itoa(maxPages*pageSize) + ").")
 }
 
 // firstRequests keeps only the first request for each title, in the order given. Seerr takes a new request for a
 // movie once it is no longer in Plex (a copy deleted or replaced), and a 4K request is for the same movie, so the
 // requests after the first are repeats. For a show, a request counts for the seasons nobody had asked for before it
 // (its seasons are cut down to those), and is dropped when there are none left. A request naming no season asks for
-// the whole show: it counts only when it is the show's first.
+// the whole show: it counts only when it is the show's first, and stands in the way only of others naming none.
+// A declined request is kept, but asks for nothing as far as later requests go: one approved after it is no repeat.
 func firstRequests(requests []models.SeerrRequest) []models.SeerrRequest {
-	const wholeShowAsked = -1
+	const wholeShowAsked, noSeasonAsked = -1, -2
 	ordered := append([]models.SeerrRequest(nil), requests...)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		if !ordered[i].CreatedAt.Equal(ordered[j].CreatedAt) {
@@ -184,18 +228,30 @@ func firstRequests(requests []models.SeerrRequest) []models.SeerrRequest {
 		if asked[title][wholeShowAsked] {
 			continue
 		}
-		if request.Media.MediaType != "tv" || len(request.Seasons) == 0 {
+		declined := request.Status == seerrRequestDeclined
+		if request.Media.MediaType != "tv" {
+			if !declined {
+				asked[title][wholeShowAsked] = true
+			}
+			kept[request.ID] = request.Seasons
+			continue
+		}
+		if len(request.Seasons) == 0 {
 			if len(asked[title]) > 0 {
 				continue // the whole show, after some seasons: which seasons are new is unknown
 			}
-			asked[title][wholeShowAsked] = true
+			if !declined {
+				asked[title][noSeasonAsked] = true
+			}
 			kept[request.ID] = request.Seasons
 			continue
 		}
 		fresh := []models.SeerrRequestSeason{}
 		for _, season := range request.Seasons {
 			if !asked[title][season.SeasonNumber] {
-				asked[title][season.SeasonNumber] = true
+				if !declined {
+					asked[title][season.SeasonNumber] = true
+				}
 				fresh = append(fresh, season)
 			}
 		}
@@ -214,10 +270,17 @@ func firstRequests(requests []models.SeerrRequest) []models.SeerrRequest {
 	return out
 }
 
-// seerrTitleKey names a request's title: its type and TMDB ID (Seerr's media row, should it have no TMDB ID)
+// Seerr's status for a request an admin declined
+const seerrRequestDeclined = 3
+
+// seerrTitleKey names a request's title: its type and TMDB ID, which stays when Seerr makes a new media row for a
+// title (its media row, should it have no TMDB ID, and the request itself, should it have neither)
 func seerrTitleKey(request models.SeerrRequest) string {
 	if request.Media.TmdbID != 0 {
 		return request.Media.MediaType + ":" + strconv.Itoa(request.Media.TmdbID)
 	}
-	return "media:" + strconv.Itoa(request.Media.ID)
+	if request.Media.ID != 0 {
+		return "media:" + strconv.Itoa(request.Media.ID)
+	}
+	return "request:" + strconv.Itoa(request.ID)
 }
