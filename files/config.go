@@ -1151,24 +1151,24 @@ func VerifyNonEmptyCustomValues(config models.WrapperrConfig, config_default mod
 		config.WrapperrCustomize.WrapperrSecondPlural = config_default.WrapperrCustomize.WrapperrSecondPlural
 	}
 
-	if config.WrapperrCustomize.WrapperrSortPlays == "" {
-		config.WrapperrCustomize.WrapperrSortPlays = config_default.WrapperrCustomize.WrapperrSortPlays
+	if config.WrapperrCustomize.WrapperrOrderPlays == "" {
+		config.WrapperrCustomize.WrapperrOrderPlays = config_default.WrapperrCustomize.WrapperrOrderPlays
 	}
 
-	if config.WrapperrCustomize.WrapperrSortDuration == "" {
-		config.WrapperrCustomize.WrapperrSortDuration = config_default.WrapperrCustomize.WrapperrSortDuration
+	if config.WrapperrCustomize.WrapperrOrderDuration == "" {
+		config.WrapperrCustomize.WrapperrOrderDuration = config_default.WrapperrCustomize.WrapperrOrderDuration
 	}
 
-	if config.WrapperrCustomize.WrapperrSortTitles == "" {
-		config.WrapperrCustomize.WrapperrSortTitles = config_default.WrapperrCustomize.WrapperrSortTitles
+	if config.WrapperrCustomize.WrapperrOrderTitles == "" {
+		config.WrapperrCustomize.WrapperrOrderTitles = config_default.WrapperrCustomize.WrapperrOrderTitles
 	}
 
-	if config.WrapperrCustomize.WrapperrSortPercent == "" {
-		config.WrapperrCustomize.WrapperrSortPercent = config_default.WrapperrCustomize.WrapperrSortPercent
+	if config.WrapperrCustomize.WrapperrOrderPercent == "" {
+		config.WrapperrCustomize.WrapperrOrderPercent = config_default.WrapperrCustomize.WrapperrOrderPercent
 	}
 
-	if config.WrapperrCustomize.WrapperrSortViewers == "" {
-		config.WrapperrCustomize.WrapperrSortViewers = config_default.WrapperrCustomize.WrapperrSortViewers
+	if config.WrapperrCustomize.WrapperrOrderViewers == "" {
+		config.WrapperrCustomize.WrapperrOrderViewers = config_default.WrapperrCustomize.WrapperrOrderViewers
 	}
 
 	if config.WrapperrCustomize.WrapperrViewer == "" {

@@ -143,11 +143,11 @@ type WrapperrCustomize struct {
 	WrapperrMinutePlural                        string `json:"wrapperr_minute_plural"`
 	WrapperrSecond                              string `json:"wrapperr_second"`
 	WrapperrSecondPlural                        string `json:"wrapperr_second_plural"`
-	WrapperrSortPlays                           string `json:"wrapperr_sort_plays"`
-	WrapperrSortDuration                        string `json:"wrapperr_sort_duration"`
-	WrapperrSortTitles                          string `json:"wrapperr_sort_titles"`
-	WrapperrSortPercent                         string `json:"wrapperr_sort_percent"`
-	WrapperrSortViewers                         string `json:"wrapperr_sort_viewers"`
+	WrapperrOrderPlays                          string `json:"wrapperr_order_plays"`
+	WrapperrOrderDuration                       string `json:"wrapperr_order_duration"`
+	WrapperrOrderTitles                         string `json:"wrapperr_order_titles"`
+	WrapperrOrderPercent                        string `json:"wrapperr_order_percent"`
+	WrapperrOrderViewers                        string `json:"wrapperr_order_viewers"`
 	WrapperrViewer                              string `json:"wrapperr_viewer"`
 	WrapperrViewerPlural                        string `json:"wrapperr_viewer_plural"`
 	WrapperrRequestTopHit                       string `json:"wrapperr_request_top_hit"`
@@ -159,27 +159,27 @@ type WrapperrCustomize struct {
 }
 
 type MovieBirthDecadeResult struct {
-	NostalgiaPeakYear     int
-	EstimatedBirthYear    int
-	EstimatedAge          int
-	EstimatedBirthDecade  string
-	TotalMoviesAnalyzed   int
-	TotalWeightedMinutes  int
-	RawYearDistribution   map[string]float64 // Raw weights for visualization
-	Error                 bool
-	ErrorMessage          string
+	NostalgiaPeakYear    int
+	EstimatedBirthYear   int
+	EstimatedAge         int
+	EstimatedBirthDecade string
+	TotalMoviesAnalyzed  int
+	TotalWeightedMinutes int
+	RawYearDistribution  map[string]float64 // Raw weights for visualization
+	Error                bool
+	ErrorMessage         string
 }
 
 type ShowBirthDecadeResult struct {
-	NostalgiaPeakYear     int
-	EstimatedBirthYear    int
-	EstimatedAge          int
-	EstimatedBirthDecade  string
-	TotalShowsAnalyzed    int
-	TotalWeightedMinutes  int
-	RawYearDistribution   map[string]float64 // Raw weights for visualization
-	Error                 bool
-	ErrorMessage          string
+	NostalgiaPeakYear    int
+	EstimatedBirthYear   int
+	EstimatedAge         int
+	EstimatedBirthDecade string
+	TotalShowsAnalyzed   int
+	TotalWeightedMinutes int
+	RawYearDistribution  map[string]float64 // Raw weights for visualization
+	Error                bool
+	ErrorMessage         string
 }
 
 type WrapperrVersion struct {
@@ -320,15 +320,15 @@ type WrapperrStatisticsUser struct {
 				TautulliServerHash string `json:"tautulli_server_hash"`
 			} `json:"user_movie_oldest"`
 			UserMovieBirthDecade struct {
-				NostalgiaPeakYear     int                       `json:"nostalgia_peak_year"`
-				EstimatedBirthYear    int                       `json:"estimated_birth_year"`
-				EstimatedAge          int                       `json:"estimated_age"`
-				EstimatedBirthDecade  string                    `json:"estimated_birth_decade"`
-				TotalMoviesAnalyzed   int                       `json:"total_movies_analyzed"`
-				TotalWeightedMinutes  int                       `json:"total_weighted_minutes"`
-				RawYearDistribution   map[string]float64        `json:"raw_year_distribution"`
-				Error                 bool                      `json:"error"`
-				ErrorMessage          string                    `json:"error_message"`
+				NostalgiaPeakYear    int                `json:"nostalgia_peak_year"`
+				EstimatedBirthYear   int                `json:"estimated_birth_year"`
+				EstimatedAge         int                `json:"estimated_age"`
+				EstimatedBirthDecade string             `json:"estimated_birth_decade"`
+				TotalMoviesAnalyzed  int                `json:"total_movies_analyzed"`
+				TotalWeightedMinutes int                `json:"total_weighted_minutes"`
+				RawYearDistribution  map[string]float64 `json:"raw_year_distribution"`
+				Error                bool               `json:"error"`
+				ErrorMessage         string             `json:"error_message"`
 			} `json:"user_movie_birth_decade"`
 			MovieDuration int `json:"movie_duration"`
 			MoviePlays    int `json:"movie_plays"`
@@ -352,15 +352,15 @@ type WrapperrStatisticsUser struct {
 				TautulliServerHash string `json:"tautulli_server_hash"`
 			} `json:"episode_duration_longest"`
 			UserShowBirthDecade struct {
-				NostalgiaPeakYear     int                `json:"nostalgia_peak_year"`
-				EstimatedBirthYear    int                `json:"estimated_birth_year"`
-				EstimatedAge          int                `json:"estimated_age"`
-				EstimatedBirthDecade  string             `json:"estimated_birth_decade"`
-				TotalShowsAnalyzed    int                `json:"total_shows_analyzed"`
-				TotalWeightedMinutes  int                `json:"total_weighted_minutes"`
-				RawYearDistribution   map[string]float64 `json:"raw_year_distribution"`
-				Error                 bool               `json:"error"`
-				ErrorMessage          string             `json:"error_message"`
+				NostalgiaPeakYear    int                `json:"nostalgia_peak_year"`
+				EstimatedBirthYear   int                `json:"estimated_birth_year"`
+				EstimatedAge         int                `json:"estimated_age"`
+				EstimatedBirthDecade string             `json:"estimated_birth_decade"`
+				TotalShowsAnalyzed   int                `json:"total_shows_analyzed"`
+				TotalWeightedMinutes int                `json:"total_weighted_minutes"`
+				RawYearDistribution  map[string]float64 `json:"raw_year_distribution"`
+				Error                bool               `json:"error"`
+				ErrorMessage         string             `json:"error_message"`
 			} `json:"user_show_birth_decade"`
 			ShowDuration int               `json:"show_duration"`
 			ShowPlays    int               `json:"show_plays"`

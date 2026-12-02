@@ -218,23 +218,73 @@ function load_introduction() {
     document.getElementById("search_results").innerHTML += text;
 }
 
-// Toggle list to plays or duration
-function top_list_sort_by(array, title, music, show, year, div_id, button_id, functions_data) {
-    document.getElementById(div_id).outerHTML = top_list(array, title, music, show, year, div_id);
+// LIST ORDERS
+// Lists that can be shown in more than one order, by list ID: the orders and which is shown
+var ordered_lists = {};
 
-    var button_text = document.getElementById(button_id + '_text');
-    if(button_text.innerHTML.includes(functions_data.wrapperr_sort_plays)) {
-        button_text.innerHTML = functions_data.wrapperr_sort_duration;
-    } else {
-        button_text.innerHTML = functions_data.wrapperr_sort_plays;
-    }
+// A list that can be shown in more than one order. orders are [{words: 'by plays', html: function(title_end)}], the
+// first shown first; html makes the list with title_end at the end of its title. With more than one order, the title
+// ends with the order it's in ("Your top movies by plays"), which switches to the next when clicked, and a faint dot
+// for each order it can be in
+function ordered_list(div_id, orders) {
+    ordered_lists[div_id] = {orders: orders, at: 0};
+    return orders[0].html(order_switch(div_id));
+}
 
-    var button = document.getElementById(button_id);
-    if(button.getAttribute('onclick').includes('_duration')) {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_duration', '_plays'));
-    } else {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_plays', '_duration'));
+// The end of an ordered list's title: the order it's in, as a button to the next, with its dots
+function order_switch(div_id) {
+    var list = ordered_lists[div_id];
+    if(list.orders.length < 2) {
+        return '';
     }
+    var next = list.orders[(list.at + 1) % list.orders.length];
+    var dots = '';
+    for(var i = 0; i < list.orders.length; i++) {
+        dots += '<span' + (i == list.at ? ' class="on"' : '') + '></span>';
+    }
+    // Says what it does: the order it's in and the next for screen readers; the tooltip (not read again) only the next
+    var says = order_html(list.orders[list.at].words + ' (next: ' + next.words + ')');
+    return ' <button type="button" class="order-switch" onclick="next_order(\'' + div_id + '\');" title="' + order_html('next: ' + next.words) + '" aria-label="' + says + '">'
+        + '<span class="order-words">' + order_html(list.orders[list.at].words) + '</span><span class="order-dots" aria-hidden="true">' + dots + '</span></button>';
+}
+
+// Shows an ordered list in its next order, keeping keyboard focus on its switch
+function next_order(div_id) {
+    var list = ordered_lists[div_id];
+    list.at = (list.at + 1) % list.orders.length;
+    document.getElementById(div_id).outerHTML = list.orders[list.at].html(order_switch(div_id));
+    var button = document.querySelector('#' + div_id + ' .order-switch');
+    if(button) {
+        button.focus({preventScroll: true});
+    }
+}
+
+// The words for an order, from the customised text ("by plays"); links shared before there were any have the defaults
+function order_words(order) {
+    var defaults = {plays: 'by plays', duration: 'by duration', titles: 'by titles watched', percent: 'by percentage watched', viewers: 'by viewers reached'};
+    var words = functions['wrapperr_order_' + order] || defaults[order] || order;
+    return words;
+}
+
+function order_html(text) {
+    return String(text).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+}
+
+// A top list by plays or by duration, as the settings allow (by duration first). render(order, title_end) makes it
+// from the 'plays' or 'duration' array
+function plays_or_duration(div_id, render) {
+    var orders = [];
+    if(functions.stats_order_by_duration !== false) {
+        orders.push('duration');
+        if(functions.stats_order_by_plays !== false) {
+            orders.push('plays');
+        }
+    } else {
+        orders.push('plays');
+    }
+    return ordered_list(div_id, orders.map(function(order) {
+        return {words: order_words(order), html: function(title_end) { return render(order, title_end); }};
+    }));
 }
 
 //MOVIES
@@ -264,15 +314,9 @@ function load_movies() {
 
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_movies_data_movies_button" id="user_movies_data_movies_button" onclick="top_list_sort_by(results.user.user_movies.data.movies_plays, functions.get_user_movie_stats_top_movie_plural, false, false, true, \'user_movies_data_movies\', \'user_movies_data_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_movies_data_movies_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-                    
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.user.user_movies.data.movies_duration, functions.get_user_movie_stats_top_movie_plural, false, false, true, 'user_movies_data_movies');
-                    } else {
-                        text += top_list(results.user.user_movies.data.movies_plays, functions.get_user_movie_stats_top_movie_plural, false, false, true, 'user_movies_data_movies');
-                    }
+                    text += plays_or_duration('user_movies_data_movies', function(order, title_end) {
+                        return top_list(results.user.user_movies.data['movies_' + order], functions.get_user_movie_stats_top_movie_plural + title_end, false, false, true, 'user_movies_data_movies');
+                    });
 
                 text += "</div>";
 
@@ -393,15 +437,9 @@ function load_shows() {
 
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_shows_data_shows_button" id="user_shows_data_shows_button" onclick="top_list_sort_by(results.user.user_shows.data.shows_plays, functions.get_user_show_stats_top_show_plural, false, true, false, \'user_shows_data_shows\', \'user_shows_data_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_shows_data_shows_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-                    
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.user.user_shows.data.shows_duration, functions.get_user_show_stats_top_show_plural, false, true, false, 'user_shows_data_shows');
-                    } else {
-                        text += top_list(results.user.user_shows.data.shows_plays, functions.get_user_show_stats_top_show_plural, false, true, false, 'user_shows_data_shows');
-                    }
+                    text += plays_or_duration('user_shows_data_shows', function(order, title_end) {
+                        return top_list(results.user.user_shows.data['shows_' + order], functions.get_user_show_stats_top_show_plural + title_end, false, true, false, 'user_shows_data_shows');
+                    });
                 
                 text += "</div>";
 
@@ -521,43 +559,25 @@ function load_music() {
 
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_tracks_button" id="user_music_data_tracks_button" onclick="top_list_sort_by(results.user.user_music.data.tracks_plays, functions.get_user_music_stats_top_track_plural, \'track\', false, false, \'user_music_data_tracks\', \'user_music_data_tracks_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_tracks_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.user.user_music.data.tracks_duration, functions.get_user_music_stats_top_track_plural, "track", false, false, 'user_music_data_tracks');
-                    } else {
-                        text += top_list(results.user.user_music.data.tracks_plays, functions.get_user_music_stats_top_track_plural, "track", false, false, 'user_music_data_tracks');
-                    }
+                    text += plays_or_duration('user_music_data_tracks', function(order, title_end) {
+                        return top_list(results.user.user_music.data['tracks_' + order], functions.get_user_music_stats_top_track_plural + title_end, "track", false, false, 'user_music_data_tracks');
+                    });
 
                 text += "</div>";
 				
 				text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_albums_button" id="user_music_data_albums_button" onclick="top_list_sort_by(results.user.user_music.data.albums_plays, functions.get_user_music_stats_top_album_plural, \'album\', false, false, \'user_music_data_albums\', \'user_music_data_albums_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_albums_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-                    
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.user.user_music.data.albums_duration, functions.get_user_music_stats_top_album_plural, "album", false, false, 'user_music_data_albums');
-                    } else {
-                        text += top_list(results.user.user_music.data.albums_plays, functions.get_user_music_stats_top_album_plural, "album", false, false, 'user_music_data_albums');
-                    }
+                    text += plays_or_duration('user_music_data_albums', function(order, title_end) {
+                        return top_list(results.user.user_music.data['albums_' + order], functions.get_user_music_stats_top_album_plural + title_end, "album", false, false, 'user_music_data_albums');
+                    });
 
                 text += "</div>";
 				
 				text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="user_music_data_artists_button" id="user_music_data_artists_button" onclick="top_list_sort_by(results.user.user_music.data.artists_plays, functions.get_user_music_stats_top_artist_plural, \'artist\', false, false, \'user_music_data_artists\', \'user_music_data_artists_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="user_music_data_artists_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.user.user_music.data.artists_duration, functions.get_user_music_stats_top_artist_plural, "artist", false, false, 'user_music_data_artists');
-                    } else {
-                        text += top_list(results.user.user_music.data.artists_plays, functions.get_user_music_stats_top_artist_plural, "artist", false, false, 'user_music_data_artists');
-                    }
+                    text += plays_or_duration('user_music_data_artists', function(order, title_end) {
+                        return top_list(results.user.user_music.data['artists_' + order], functions.get_user_music_stats_top_artist_plural + title_end, "artist", false, false, 'user_music_data_artists');
+                    });
                     
                 text += "</div>";
 
@@ -1191,25 +1211,6 @@ function top_list_names(array, title, div_id) {
     return html;
 }
 
-// Toggle names list to plays or duration
-function top_list_names_sort_by(array, title, div_id, button_id, functions_data) {
-    document.getElementById(div_id).outerHTML = top_list_names(array, title, div_id);
-
-    var button_text = document.getElementById(button_id + '_text');
-    if(button_text.innerHTML.includes(functions_data.wrapperr_sort_plays)) {
-        button_text.innerHTML = button_text.innerHTML = functions_data.wrapperr_sort_duration;
-    } else {
-        button_text.innerHTML = button_text.innerHTML = functions_data.wrapperr_sort_plays;
-    }
-
-    var button = document.getElementById(button_id);
-    if(button.getAttribute('onclick').includes('_duration')) {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_duration', '_plays'));
-    } else {
-        button.setAttribute( "onclick", button.getAttribute('onclick').replaceAll('_plays', '_duration'));
-    }
-}
-
 //REQUESTS
 // The viewer's own requests; the server's are in the server-wide section
 function load_requests() {
@@ -1241,63 +1242,68 @@ function load_requests() {
             text += "<h2>" + ReplaceStandardStrings(subtitle) + "</h2>";
         text += "</div>";
 
-        if(user_requests.data.request_count > 0) {
-            text += "<div class='boks3'>";
-                text += "<div class='boks2'>";
-                    text += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
-                        text += "<div class='stats'>";
-                            text += request_timeline_chart(user_requests.data.timeline, ReplaceStandardStrings(functions.get_user_request_stats_timeline_title));
-                        text += "</div>";
-                    text += "</div>";
-                text += "</div>";
-            text += "</div>";
-        }
-
         var show_reach = functions.get_user_request_stats_followers && user_requests.data.request_count > 0;
         var show_followers = show_reach && user_requests.data.followers && user_requests.data.followers.length > 0;
         var show_following = functions.get_user_request_stats_following && user_requests.data.following_titles && user_requests.data.following_titles.length > 0;
 
-        if(show_reach || show_following) {
+        // The cards beside your followers (or on their own, without followers): the month by month chart, and the
+        // request of yours others watched most
+        var cards = "";
+        if(user_requests.data.request_count > 0) {
+            cards += "<div class='boks2'>";
+                cards += "<div class='status' style='padding:1em;min-width:15em;'>";
+                    cards += "<div class='stats'>";
+                        cards += request_timeline_chart(user_requests.data.timeline, ReplaceStandardStrings(functions.get_user_request_stats_timeline_title));
+                    cards += "</div>";
+                cards += "</div>";
+            cards += "</div>";
+        }
+
+        if(show_reach) {
+            var reach_title = functions.get_user_request_stats_reach_title_none;
+            if(user_requests.data.viewers > 0) {
+                reach_title = functions.get_user_request_stats_reach_title.replaceAll('{top_request_title}', '<b>' + request_title(user_requests.data.top_request) + '</b>');
+            }
+
+            var top_request = user_requests.data.top_request;
+
+            cards += "<div class='boks2'>";
+                cards += "<div class='status' style='padding:1em;min-width:15em;'>";
+                    cards += "<div class='stats'>";
+                        cards += ReplaceStandardStrings(reach_title);
+                        cards += '<br>';
+                        if(user_requests.data.viewers > 0 && has_request_poster(top_request)) {
+                            cards += posterImgTag(top_request.tautulli_server_hash, top_request.rating_key, top_request.thumb, {
+                                className: "special-poster", alt: "Poster",
+                                style: "margin: 1em auto; display: block;", fallback: "assets/img/social-event.svg"
+                            });
+                        } else {
+                            cards += '<img src="assets/img/social-event.svg" style="margin: auto; display: block; width: 15em;">';
+                        }
+                    cards += "</div>";
+                cards += "</div>";
+            cards += "</div>";
+        }
+
+        if(show_followers) {
             text += "<div class='boks3'>";
+                text += "<div class='boks2'>";
+                    text += top_list_requesters(user_requests.data.followers, functions.get_user_request_stats_followers_title, 'user_requests_followers', 'followers');
+                text += "</div>";
 
-                if(show_reach) {
-                    var reach_title = functions.get_user_request_stats_reach_title_none;
-                    if(user_requests.data.viewers > 0) {
-                        reach_title = functions.get_user_request_stats_reach_title.replaceAll('{top_request_title}', '<b>' + request_title(user_requests.data.top_request) + '</b>');
-                    }
+                text += "<div class='boks2' style='padding: 0;'>";
+                    text += cards;
+                text += "</div>";
+            text += "</div>";
+        } else if(cards) {
+            text += "<div class='boks3'>" + cards + "</div>";
+        }
 
-                    var top_request = user_requests.data.top_request;
-
-                    text += "<div class='boks2'>";
-                        text += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
-                            text += "<div class='stats'>";
-                                text += ReplaceStandardStrings(reach_title);
-                                text += '<br>';
-                                if(user_requests.data.viewers > 0 && has_request_poster(top_request)) {
-                                    text += posterImgTag(top_request.tautulli_server_hash, top_request.rating_key, top_request.thumb, {
-                                        className: "special-poster", alt: "Poster",
-                                        style: "margin: 1em auto; display: block;", fallback: "assets/img/social-event.svg"
-                                    });
-                                } else {
-                                    text += '<img src="assets/img/social-event.svg" style="margin: auto; display: block; width: 15em;">';
-                                }
-                            text += "</div>";
-                        text += "</div>";
-                    text += "</div>";
-                }
-
-                if(show_followers) {
-                    text += "<div class='boks2'>";
-                        text += top_list_requesters(user_requests.data.followers, functions.get_user_request_stats_followers_title, 'user_requests_followers', 'followers');
-                    text += "</div>";
-                }
-
-                if(show_following) {
-                    text += "<div class='boks2 boks2-wide'>";
-                        text += top_list_requesters_sortable(user_requests.data.following_titles, user_requests.data.following_percent, functions.get_user_request_stats_following_title, 'user_requests_following', 'following');
-                    text += "</div>";
-                }
-
+        if(show_following) {
+            text += "<div class='boks3'>";
+                text += "<div class='boks2 boks2-wide'>";
+                    text += top_list_requesters_sortable(user_requests.data.following_titles, user_requests.data.following_percent, functions.get_user_request_stats_following_title, 'user_requests_following', 'following');
+                text += "</div>";
             text += "</div>";
         }
 
@@ -1367,17 +1373,10 @@ function has_request_poster(title) {
     return functions.enable_posters && title && title.thumb && title.rating_key && title.tautulli_server_hash;
 }
 
-// Requester lists that can be reordered, by list ID
-var request_lists = {};
-
-// The button text for switching a requester list to an order
-function request_sort_label(order) {
-    return {titles: functions.wrapperr_sort_titles, percent: functions.wrapperr_sort_percent, viewers: functions.wrapperr_sort_viewers || 'Sort by viewers reached'}[order];
-}
-
-// A requester list with a button that steps through its orders: by titles watched, by percentage watched and,
-// for trendsetters, by viewers reached
+// A requester list that can be ordered by titles watched, by percentage watched and, for trendsetters, by viewers
+// reached, as the settings and its data allow; its title says which, and switches to the next
 function top_list_requesters_sortable(array_titles, array_percent, title, div_id, kind, array_viewers) {
+    var arrays = {titles: array_titles, percent: array_percent, viewers: array_viewers};
     var orders = [];
     if(functions.stats_order_requests_by_titles !== false) {
         orders.push('titles');
@@ -1391,23 +1390,9 @@ function top_list_requesters_sortable(array_titles, array_percent, title, div_id
     if(orders.length == 0) {
         orders.push('titles');
     }
-    var list = {titles: array_titles, percent: array_percent, viewers: array_viewers, title: title, kind: kind, orders: orders, order: 0};
-    request_lists[div_id] = list;
-
-    var html = "";
-    if(orders.length > 1) {
-        html += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="' + div_id + '_button" id="' + div_id + '_button" onclick="top_list_requesters_sort_by(\'' + div_id + '\');"><img src="assets/tweak.svg" class="btn_logo"><p2 id="' + div_id + '_button_text">' + request_sort_label(orders[1]) + '</p2></button>';
-    }
-    html += top_list_requesters(list[orders[0]], title, div_id, kind);
-    return html;
-}
-
-// Switch a requester list to its next order
-function top_list_requesters_sort_by(div_id) {
-    var list = request_lists[div_id];
-    list.order = (list.order + 1) % list.orders.length;
-    document.getElementById(div_id).outerHTML = top_list_requesters(list[list.orders[list.order]], list.title, div_id, list.kind);
-    document.getElementById(div_id + '_button_text').innerHTML = request_sort_label(list.orders[(list.order + 1) % list.orders.length]);
+    return ordered_list(div_id, orders.map(function(order) {
+        return {words: order_words(order), html: function(title_end) { return top_list_requesters(arrays[order], title + title_end, div_id, kind); }};
+    }));
 }
 
 // Lists requesters or viewers. kind is 'requests' (a request count), or 'trendsetters', 'following' or
@@ -1560,15 +1545,9 @@ function load_users() {
 
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_users_button" id="year_stats_year_users_button" onclick="top_list_names_sort_by(results.year_stats.year_users.data.users_plays, \'Top users\', \'year_stats_year_users\', \'year_stats_year_users_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_users_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-                    
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list_names(results.year_stats.year_users.data.users_duration, functions.get_year_stats_leaderboard_title, 'year_stats_year_users');
-                    } else {
-                        text += top_list_names(results.year_stats.year_users.data.users_plays, functions.get_year_stats_leaderboard_title, 'year_stats_year_users');
-                    }
+                    text += plays_or_duration('year_stats_year_users', function(order, title_end) {
+                        return top_list_names(results.year_stats.year_users.data['users_' + order], functions.get_year_stats_leaderboard_title + title_end, 'year_stats_year_users');
+                    });
 
                 text += "</div>";
 
@@ -1622,15 +1601,9 @@ function load_users() {
             if(functions.get_year_stats_movies && results.year_stats.year_movies.data.movie_plays > 0) {
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_movies_button" id="year_stats_year_movies_button" onclick="top_list_sort_by(results.year_stats.year_movies.data.movies_plays, \'Top movies\', false, false, true, \'year_stats_year_movies\', \'year_stats_year_movies_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_movies_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.year_stats.year_movies.data.movies_duration, functions.get_year_stats_movies_title, false, false, true, 'year_stats_year_movies');
-                    } else {
-                        text += top_list(results.year_stats.year_movies.data.movies_plays, functions.get_year_stats_movies_title, false, false, true, 'year_stats_year_movies');
-                    }
+                    text += plays_or_duration('year_stats_year_movies', function(order, title_end) {
+                        return top_list(results.year_stats.year_movies.data['movies_' + order], functions.get_year_stats_movies_title + title_end, false, false, true, 'year_stats_year_movies');
+                    });
 
                 text += "</div>";
             }
@@ -1638,15 +1611,9 @@ function load_users() {
             if(functions.get_year_stats_shows && results.year_stats.year_shows.data.show_plays > 0) {
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_shows_button" id="year_stats_year_shows_button" onclick="top_list_sort_by(results.year_stats.year_shows.data.shows_plays, \'Top shows\', false, true, false, \'year_stats_year_shows\', \'year_stats_year_shows_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_shows_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-                    
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.year_stats.year_shows.data.shows_duration, functions.get_year_stats_shows_title, false, true, false, 'year_stats_year_shows');
-                    } else {
-                        text += top_list(results.year_stats.year_shows.data.shows_plays, functions.get_year_stats_shows_title, false, true, false, 'year_stats_year_shows');
-                    }
+                    text += plays_or_duration('year_stats_year_shows', function(order, title_end) {
+                        return top_list(results.year_stats.year_shows.data['shows_' + order], functions.get_year_stats_shows_title + title_end, false, true, false, 'year_stats_year_shows');
+                    });
 
                 text += "</div>";
             }
@@ -1654,15 +1621,9 @@ function load_users() {
             if(functions.get_year_stats_music && results.year_stats.year_music.data.music_plays > 0) {
                 text += "<div class='boks2'>";
 
-                    if(functions.stats_order_by_plays !== false && functions.stats_order_by_duration !== false) {
-                        text += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="year_stats_year_music_button" id="year_stats_year_music_button" onclick="top_list_sort_by(results.year_stats.year_music.data.artists_plays, \'Top artists\', \'artist\', false, false, \'year_stats_year_music\', \'year_stats_year_music_button\', functions);"><img src="assets/tweak.svg" class="btn_logo"><p2 id="year_stats_year_music_button_text">' + functions.wrapperr_sort_plays + '</p2></button>';
-                    }
-                    
-                    if(functions.stats_order_by_duration !== false) {
-                        text += top_list(results.year_stats.year_music.data.artists_duration, functions.get_year_stats_music_title, "artist", false, false, 'year_stats_year_music');
-                    } else {
-                        text += top_list(results.year_stats.year_music.data.artists_plays, functions.get_year_stats_music_title, "artist", false, false, 'year_stats_year_music');
-                    }
+                    text += plays_or_duration('year_stats_year_music', function(order, title_end) {
+                        return top_list(results.year_stats.year_music.data['artists_' + order], functions.get_year_stats_music_title + title_end, "artist", false, false, 'year_stats_year_music');
+                    });
                 
                 text += "</div>";
             }
