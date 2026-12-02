@@ -1165,12 +1165,12 @@ function loadAdminPage() {
         html += '<div class="form_block">';
         
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_plays" title="Text alternative for \'Sort by plays\' button.">\'Sort by plays\' alternative:<br>';
+            html += '<label for="wrapperr_sort_plays" title="The end of a list\'s title when it is ordered by plays, as in \'Your top movies by plays\'. Click it to change the order.">\'by plays\' alternative:<br>';
             html += '<input type="text" class="form-control" id="wrapperr_sort_plays" value="' + wrapperr_sort_plays + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_duration" title="Text alternative for \'Sort by duration\' button.">\'Sort by duration\' alternative:<br>';
+            html += '<label for="wrapperr_sort_duration" title="The end of a list\'s title when it is ordered by duration, as in \'Your top movies by duration\'. Click it to change the order.">\'by duration\' alternative:<br>';
             html += '<input type="text" class="form-control" id="wrapperr_sort_duration" value="' + wrapperr_sort_duration + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
