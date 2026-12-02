@@ -1068,28 +1068,28 @@ function loadAdminPage() {
         html += '<div class="form_block">';
         
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_plays" title="The end of a list\'s title when it is ordered by plays, as in \'Your top movies by plays\'. Click it to change the order.">\'by plays\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_plays" value="' + wrapperr_sort_plays + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_plays" title="The end of a list\'s title when it is ordered by plays, as in \'Your top movies by plays\'. Click it to change the order.">\'by plays\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_plays" value="' + wrapperr_order_plays + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_duration" title="The end of a list\'s title when it is ordered by duration, as in \'Your top movies by duration\'. Click it to change the order.">\'by duration\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_duration" value="' + wrapperr_sort_duration + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_duration" title="The end of a list\'s title when it is ordered by duration, as in \'Your top movies by duration\'. Click it to change the order.">\'by duration\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_duration" value="' + wrapperr_order_duration + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_titles" title="The end of a request list\'s title when it is ordered by titles watched, as in \'Trendsetters by titles watched\'. Click it to change the order.">\'by titles watched\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_titles" value="' + wrapperr_sort_titles + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_titles" title="The end of a request list\'s title when it is ordered by titles watched, as in \'Trendsetters by titles watched\'. Click it to change the order.">\'by titles watched\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_titles" value="' + wrapperr_order_titles + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_percent" title="The end of a request list\'s title when it is ordered by percentage watched, as in \'Trendsetters by percentage watched\'. Click it to change the order.">\'by percentage watched\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_percent" value="' + wrapperr_sort_percent + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_percent" title="The end of a request list\'s title when it is ordered by percentage watched, as in \'Trendsetters by percentage watched\'. Click it to change the order.">\'by percentage watched\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_percent" value="' + wrapperr_order_percent + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_viewers" title="The end of a request list\'s title when it is ordered by viewers reached, as in \'Trendsetters by viewers reached\'. Click it to change the order.">\'by viewers reached\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_viewers" value="' + wrapperr_sort_viewers + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_viewers" title="The end of a request list\'s title when it is ordered by viewers reached, as in \'Trendsetters by viewers reached\'. Click it to change the order.">\'by viewers reached\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_viewers" value="' + wrapperr_order_viewers + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
@@ -1423,11 +1423,11 @@ function set_wrapperr_customization_call() {
     wrapperr_minute_plural = document.getElementById("wrapperr_minute_plural").value;
     wrapperr_second = document.getElementById("wrapperr_second").value;
     wrapperr_second_plural = document.getElementById("wrapperr_second_plural").value;
-    wrapperr_sort_plays = document.getElementById("wrapperr_sort_plays").value;
-    wrapperr_sort_duration = document.getElementById("wrapperr_sort_duration").value;
-    wrapperr_sort_titles = document.getElementById("wrapperr_sort_titles").value;
-    wrapperr_sort_percent = document.getElementById("wrapperr_sort_percent").value;
-    wrapperr_sort_viewers = document.getElementById("wrapperr_sort_viewers").value;
+    wrapperr_order_plays = document.getElementById("wrapperr_order_plays").value;
+    wrapperr_order_duration = document.getElementById("wrapperr_order_duration").value;
+    wrapperr_order_titles = document.getElementById("wrapperr_order_titles").value;
+    wrapperr_order_percent = document.getElementById("wrapperr_order_percent").value;
+    wrapperr_order_viewers = document.getElementById("wrapperr_order_viewers").value;
     wrapperr_viewer = document.getElementById("wrapperr_viewer").value;
     wrapperr_viewer_plural = document.getElementById("wrapperr_viewer_plural").value;
     wrapperr_request_top_hit = document.getElementById("wrapperr_request_top_hit").value;
@@ -1586,11 +1586,11 @@ function set_wrapperr_customization_call() {
             "wrapperr_minute_plural" : wrapperr_minute_plural,
             "wrapperr_second" : wrapperr_second,
             "wrapperr_second_plural" : wrapperr_second_plural,
-            "wrapperr_sort_plays" : wrapperr_sort_plays,
-            "wrapperr_sort_duration" : wrapperr_sort_duration,
-            "wrapperr_sort_titles" : wrapperr_sort_titles,
-            "wrapperr_sort_percent" : wrapperr_sort_percent,
-            "wrapperr_sort_viewers" : wrapperr_sort_viewers,
+            "wrapperr_order_plays" : wrapperr_order_plays,
+            "wrapperr_order_duration" : wrapperr_order_duration,
+            "wrapperr_order_titles" : wrapperr_order_titles,
+            "wrapperr_order_percent" : wrapperr_order_percent,
+            "wrapperr_order_viewers" : wrapperr_order_viewers,
             "wrapperr_viewer" : wrapperr_viewer,
             "wrapperr_viewer_plural" : wrapperr_viewer_plural,
             "wrapperr_request_top_hit" : wrapperr_request_top_hit,
