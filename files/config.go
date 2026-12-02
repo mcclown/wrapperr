@@ -1213,6 +1213,18 @@ func VerifyNonEmptyCustomValues(config models.WrapperrConfig, config_default mod
 		config.WrapperrCustomize.WrapperrSortDuration = config_default.WrapperrCustomize.WrapperrSortDuration
 	}
 
+	if config.WrapperrCustomize.WrapperrSortTitles == "Sort by titles watched" {
+		config.WrapperrCustomize.WrapperrSortTitles = config_default.WrapperrCustomize.WrapperrSortTitles
+	}
+
+	if config.WrapperrCustomize.WrapperrSortPercent == "Sort by percentage watched" {
+		config.WrapperrCustomize.WrapperrSortPercent = config_default.WrapperrCustomize.WrapperrSortPercent
+	}
+
+	if config.WrapperrCustomize.WrapperrSortViewers == "Sort by viewers reached" {
+		config.WrapperrCustomize.WrapperrSortViewers = config_default.WrapperrCustomize.WrapperrSortViewers
+	}
+
 	return config, nil
 
 }

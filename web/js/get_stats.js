@@ -260,7 +260,7 @@ function next_order(div_id) {
 // The words for an order, from the customised text ("by plays"). Links shared before they were words for a title
 // carry button text ("Sort by plays"), so a leading "Sort " is dropped
 function order_words(order) {
-    var defaults = {plays: 'by plays', duration: 'by duration'};
+    var defaults = {plays: 'by plays', duration: 'by duration', titles: 'by titles watched', percent: 'by percentage watched', viewers: 'by viewers reached'};
     var words = functions['wrapperr_sort_' + order] || defaults[order] || order;
     return words.replace(/^Sort /, '');
 }
@@ -1241,63 +1241,68 @@ function load_requests() {
             text += "<h2>" + ReplaceStandardStrings(subtitle) + "</h2>";
         text += "</div>";
 
-        if(user_requests.data.request_count > 0) {
-            text += "<div class='boks3'>";
-                text += "<div class='boks2'>";
-                    text += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
-                        text += "<div class='stats'>";
-                            text += request_timeline_chart(user_requests.data.timeline, ReplaceStandardStrings(functions.get_user_request_stats_timeline_title));
-                        text += "</div>";
-                    text += "</div>";
-                text += "</div>";
-            text += "</div>";
-        }
-
         var show_reach = functions.get_user_request_stats_followers && user_requests.data.request_count > 0;
         var show_followers = show_reach && user_requests.data.followers && user_requests.data.followers.length > 0;
         var show_following = functions.get_user_request_stats_following && user_requests.data.following_titles && user_requests.data.following_titles.length > 0;
 
-        if(show_reach || show_following) {
+        // The cards beside your followers (or on their own, without followers): the month by month chart, and the
+        // request of yours others watched most
+        var cards = "";
+        if(user_requests.data.request_count > 0) {
+            cards += "<div class='boks2'>";
+                cards += "<div class='status' style='padding:1em;min-width:15em;'>";
+                    cards += "<div class='stats'>";
+                        cards += request_timeline_chart(user_requests.data.timeline, ReplaceStandardStrings(functions.get_user_request_stats_timeline_title));
+                    cards += "</div>";
+                cards += "</div>";
+            cards += "</div>";
+        }
+
+        if(show_reach) {
+            var reach_title = functions.get_user_request_stats_reach_title_none;
+            if(user_requests.data.viewers > 0) {
+                reach_title = functions.get_user_request_stats_reach_title.replaceAll('{top_request_title}', '<b>' + request_title(user_requests.data.top_request) + '</b>');
+            }
+
+            var top_request = user_requests.data.top_request;
+
+            cards += "<div class='boks2'>";
+                cards += "<div class='status' style='padding:1em;min-width:15em;'>";
+                    cards += "<div class='stats'>";
+                        cards += ReplaceStandardStrings(reach_title);
+                        cards += '<br>';
+                        if(user_requests.data.viewers > 0 && has_request_poster(top_request)) {
+                            cards += posterImgTag(top_request.tautulli_server_hash, top_request.rating_key, top_request.thumb, {
+                                className: "special-poster", alt: "Poster",
+                                style: "margin: 1em auto; display: block;", fallback: "assets/img/social-event.svg"
+                            });
+                        } else {
+                            cards += '<img src="assets/img/social-event.svg" style="margin: auto; display: block; width: 15em;">';
+                        }
+                    cards += "</div>";
+                cards += "</div>";
+            cards += "</div>";
+        }
+
+        if(show_followers) {
             text += "<div class='boks3'>";
+                text += "<div class='boks2'>";
+                    text += top_list_requesters(user_requests.data.followers, functions.get_user_request_stats_followers_title, 'user_requests_followers', 'followers');
+                text += "</div>";
 
-                if(show_reach) {
-                    var reach_title = functions.get_user_request_stats_reach_title_none;
-                    if(user_requests.data.viewers > 0) {
-                        reach_title = functions.get_user_request_stats_reach_title.replaceAll('{top_request_title}', '<b>' + request_title(user_requests.data.top_request) + '</b>');
-                    }
+                text += "<div class='boks2' style='padding: 0;'>";
+                    text += cards;
+                text += "</div>";
+            text += "</div>";
+        } else if(cards) {
+            text += "<div class='boks3'>" + cards + "</div>";
+        }
 
-                    var top_request = user_requests.data.top_request;
-
-                    text += "<div class='boks2'>";
-                        text += "<div class='status' id='list3' style='padding:1em;min-width:15em;'>";
-                            text += "<div class='stats'>";
-                                text += ReplaceStandardStrings(reach_title);
-                                text += '<br>';
-                                if(user_requests.data.viewers > 0 && has_request_poster(top_request)) {
-                                    text += posterImgTag(top_request.tautulli_server_hash, top_request.rating_key, top_request.thumb, {
-                                        className: "special-poster", alt: "Poster",
-                                        style: "margin: 1em auto; display: block;", fallback: "assets/img/social-event.svg"
-                                    });
-                                } else {
-                                    text += '<img src="assets/img/social-event.svg" style="margin: auto; display: block; width: 15em;">';
-                                }
-                            text += "</div>";
-                        text += "</div>";
-                    text += "</div>";
-                }
-
-                if(show_followers) {
-                    text += "<div class='boks2'>";
-                        text += top_list_requesters(user_requests.data.followers, functions.get_user_request_stats_followers_title, 'user_requests_followers', 'followers');
-                    text += "</div>";
-                }
-
-                if(show_following) {
-                    text += "<div class='boks2 boks2-wide'>";
-                        text += top_list_requesters_sortable(user_requests.data.following_titles, user_requests.data.following_percent, functions.get_user_request_stats_following_title, 'user_requests_following', 'following');
-                    text += "</div>";
-                }
-
+        if(show_following) {
+            text += "<div class='boks3'>";
+                text += "<div class='boks2 boks2-wide'>";
+                    text += top_list_requesters_sortable(user_requests.data.following_titles, user_requests.data.following_percent, functions.get_user_request_stats_following_title, 'user_requests_following', 'following');
+                text += "</div>";
             text += "</div>";
         }
 
@@ -1367,17 +1372,10 @@ function has_request_poster(title) {
     return functions.enable_posters && title && title.thumb && title.rating_key && title.tautulli_server_hash;
 }
 
-// Requester lists that can be reordered, by list ID
-var request_lists = {};
-
-// The button text for switching a requester list to an order
-function request_sort_label(order) {
-    return {titles: functions.wrapperr_sort_titles, percent: functions.wrapperr_sort_percent, viewers: functions.wrapperr_sort_viewers || 'Sort by viewers reached'}[order];
-}
-
-// A requester list with a button that steps through its orders: by titles watched, by percentage watched and,
-// for trendsetters, by viewers reached
+// A requester list that can be ordered by titles watched, by percentage watched and, for trendsetters, by viewers
+// reached, as the settings and its data allow; its title says which, and switches to the next
 function top_list_requesters_sortable(array_titles, array_percent, title, div_id, kind, array_viewers) {
+    var arrays = {titles: array_titles, percent: array_percent, viewers: array_viewers};
     var orders = [];
     if(functions.stats_order_requests_by_titles !== false) {
         orders.push('titles');
@@ -1391,23 +1389,9 @@ function top_list_requesters_sortable(array_titles, array_percent, title, div_id
     if(orders.length == 0) {
         orders.push('titles');
     }
-    var list = {titles: array_titles, percent: array_percent, viewers: array_viewers, title: title, kind: kind, orders: orders, order: 0};
-    request_lists[div_id] = list;
-
-    var html = "";
-    if(orders.length > 1) {
-        html += '<button class="form-control btn" style="margin: 0.5em auto; width: fit-content;" name="' + div_id + '_button" id="' + div_id + '_button" onclick="top_list_requesters_sort_by(\'' + div_id + '\');"><img src="assets/tweak.svg" class="btn_logo"><p2 id="' + div_id + '_button_text">' + request_sort_label(orders[1]) + '</p2></button>';
-    }
-    html += top_list_requesters(list[orders[0]], title, div_id, kind);
-    return html;
-}
-
-// Switch a requester list to its next order
-function top_list_requesters_sort_by(div_id) {
-    var list = request_lists[div_id];
-    list.order = (list.order + 1) % list.orders.length;
-    document.getElementById(div_id).outerHTML = top_list_requesters(list[list.orders[list.order]], list.title, div_id, list.kind);
-    document.getElementById(div_id + '_button_text').innerHTML = request_sort_label(list.orders[(list.order + 1) % list.orders.length]);
+    return ordered_list(div_id, orders.map(function(order) {
+        return {words: order_words(order), html: function(title_end) { return top_list_requesters(arrays[order], title + title_end, div_id, kind); }};
+    }));
 }
 
 // Lists requesters or viewers. kind is 'requests' (a request count), or 'trendsetters', 'following' or

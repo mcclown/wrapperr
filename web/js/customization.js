@@ -1078,17 +1078,17 @@ function loadAdminPage() {
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_titles" title="Text alternative for \'Sort by titles watched\' button.">\'Sort by titles watched\' alternative:<br>';
+            html += '<label for="wrapperr_sort_titles" title="The end of a request list\'s title when it is ordered by titles watched, as in \'Trendsetters by titles watched\'. Click it to change the order.">\'by titles watched\' alternative:<br>';
             html += '<input type="text" class="form-control" id="wrapperr_sort_titles" value="' + wrapperr_sort_titles + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_percent" title="Text alternative for \'Sort by percentage watched\' button.">\'Sort by percentage watched\' alternative:<br>';
+            html += '<label for="wrapperr_sort_percent" title="The end of a request list\'s title when it is ordered by percentage watched, as in \'Trendsetters by percentage watched\'. Click it to change the order.">\'by percentage watched\' alternative:<br>';
             html += '<input type="text" class="form-control" id="wrapperr_sort_percent" value="' + wrapperr_sort_percent + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_viewers" title="Text alternative for \'Sort by viewers reached\' button.">\'Sort by viewers reached\' alternative:<br>';
+            html += '<label for="wrapperr_sort_viewers" title="The end of a request list\'s title when it is ordered by viewers reached, as in \'Trendsetters by viewers reached\'. Click it to change the order.">\'by viewers reached\' alternative:<br>';
             html += '<input type="text" class="form-control" id="wrapperr_sort_viewers" value="' + wrapperr_sort_viewers + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
