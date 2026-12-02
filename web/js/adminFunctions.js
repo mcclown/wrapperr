@@ -343,11 +343,11 @@ function get_config(cookie) {
                 wrapperr_minute_plural = result.data.wrapperr_customize.wrapperr_minute_plural;
                 wrapperr_second = result.data.wrapperr_customize.wrapperr_second;
                 wrapperr_second_plural = result.data.wrapperr_customize.wrapperr_second_plural;
-                wrapperr_sort_plays = result.data.wrapperr_customize.wrapperr_sort_plays;
-                wrapperr_sort_duration = result.data.wrapperr_customize.wrapperr_sort_duration;
-                wrapperr_sort_titles = result.data.wrapperr_customize.wrapperr_sort_titles;
-                wrapperr_sort_percent = result.data.wrapperr_customize.wrapperr_sort_percent;
-                wrapperr_sort_viewers = result.data.wrapperr_customize.wrapperr_sort_viewers;
+                wrapperr_order_plays = result.data.wrapperr_customize.wrapperr_order_plays;
+                wrapperr_order_duration = result.data.wrapperr_customize.wrapperr_order_duration;
+                wrapperr_order_titles = result.data.wrapperr_customize.wrapperr_order_titles;
+                wrapperr_order_percent = result.data.wrapperr_customize.wrapperr_order_percent;
+                wrapperr_order_viewers = result.data.wrapperr_customize.wrapperr_order_viewers;
                 wrapperr_viewer = result.data.wrapperr_customize.wrapperr_viewer;
                 wrapperr_viewer_plural = result.data.wrapperr_customize.wrapperr_viewer_plural;
                 wrapperr_request_top_hit = result.data.wrapperr_customize.wrapperr_request_top_hit;
