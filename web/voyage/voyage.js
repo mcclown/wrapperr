@@ -5,6 +5,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
 import ACHIEVEMENTS from "./scenes/achievements.js";
 import META from "./scenes/meta.js";
+import REQUESTS from "./scenes/requests.js";
 
 const $ = id => document.getElementById(id);
 
@@ -77,13 +78,13 @@ const MOCK = (() => {
   const q = new URLSearchParams(location.search), h = location.hash.match(/^#mock-(.+)$/);
   return { id: q.get("mock") || (h && decodeURIComponent(h[1])), day: q.get("day"), next: (q.get("next") || "").split(",").filter(Boolean), auto: q.has("auto") };
 })();
-const MOCKS = new Map(), MOCK_FILES = ["scenes-example.js", "scenes-seerr.js", "scenes-end.js"];
+const MOCKS = new Map(), MOCK_FILES = ["scenes-example.js", "scenes-end.js"];
 // The scenes of the sightings built as scene modules (scenes/*.js), by kind; mock mode plays each with its sample
-const SCENES = new Map([...ACHIEVEMENTS, ...META].map(s => [s.kind, s]));
+const BUILT = [...ACHIEVEMENTS, ...META, ...REQUESTS], SCENES = new Map(BUILT.filter(s => !s.mockOnly).map(s => [s.kind, s]));
 let mockLoad = null;
 if (MOCK.id) {
   window.registerMock = m => { MOCKS.set(m.id, m); };
-  for (const s of SCENES.values()) MOCKS.set(s.id, s);
+  for (const s of BUILT) MOCKS.set(s.id, s);
   mockLoad = Promise.all(MOCK_FILES.map(f => import(`./mock/${f}`).catch(e => { if (!/fetch|Failed to load|404/i.test(String(e))) console.warn(`mock/${f}`, e); })));
 }
 
@@ -3077,7 +3078,8 @@ function sightingsText(cs) {
   const names = { kraken: ["kraken", "krakens"], serpent: ["sea serpent", "sea serpents"], whale: ["leviathan", "leviathans"], chart: ["island charted first", "islands charted first"],
     line: ["line crossed", "lines crossed"], winds: ["pod of dolphins", "pods of dolphins"], twin: ["viewing twin", "viewing twins"], wreck: ["wreck", "wrecks"], ghost: ["ghost ship", "ghost ships"],
     narwhal: ["narwhal", "narwhals"], midnight: ["midnight watch", "midnight watches"], sitting: ["longest sitting", "longest sittings"],
-    oldsalt: ["old salt", "old salts"], pearl: ["rare pearl", "rare pearls"], albatross: ["albatross", "albatrosses"] };
+    oldsalt: ["old salt", "old salts"], pearl: ["rare pearl", "rare pearls"], albatross: ["albatross", "albatrosses"],
+    flagship: ["flagship", "flagships"], spoils: ["haul shared", "hauls shared"], treasure: ["treasure hunt", "treasure hunts"], supply: ["supply boat", "supply boats"] };
   const n = {};
   for (const c of cs) n[c.kind] = (n[c.kind] || 0) + 1;
   return Object.keys(names).filter(k => n[k]).map(k => `${n[k]} ${names[k][n[k] > 1 ? 1 : 0]}`).join(", ");

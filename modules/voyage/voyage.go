@@ -44,10 +44,11 @@ var Milestones = []float64{100, 250, 500, 1000, 2000}
 
 // cine are the sightings with a crew's-eye shot; the first wreck and the first ghost ship met get one too
 var cine = map[string]bool{"kraken": true, "serpent": true, "whale": true, "chart": true, "line": true, "winds": true, "twin": true,
-	"midnight": true, "sitting": true, "narwhal": true, "oldsalt": true, "albatross": true}
+	"midnight": true, "sitting": true, "narwhal": true, "oldsalt": true, "albatross": true, "treasure": true, "spoils": true, "flagship": true}
 
 // priority is the order sightings are placed in when they would clash
-var priority = []string{"kraken", "serpent", "whale", "chart", "narwhal", "albatross", "oldsalt", "midnight", "sitting", "line", "winds", "twin", "pearl", "wreck", "ghost"}
+var priority = []string{"kraken", "serpent", "whale", "chart", "flagship", "spoils", "treasure", "narwhal", "albatross", "oldsalt", "midnight", "sitting", "line", "winds", "twin",
+	"pearl", "supply", "wreck", "ghost", "sealed", "cargo"}
 
 // rank is a kind's place in priority
 func rank(kind string) int {
@@ -140,6 +141,10 @@ type Creature struct {
 	What  string   `json:"what,omitempty"`  // the narwhal's: the kind of the rarest achievement it stands for
 	Clock *int     `json:"clock,omitempty"` // the midnight watch's latest finish, in minutes after midnight
 	Score *float64 `json:"score,omitempty"` // the rare pearl's critic rating
+	// The request scenes': the shared spoils' hours others watched, the day a request arrived, the cargo's crates
+	Hours  *float64 `json:"hours,omitempty"`
+	Landed *int     `json:"landed,omitempty"`
+	Days   []int    `json:"days,omitempty"`
 }
 
 // Dated is an event or an easter egg, as in the events file, with its day in the voyage.
@@ -181,6 +186,8 @@ type Input struct {
 	// Fleet is everyone's sightings (NewFleet), shared by every voyage built from the same analysis; nil scans the
 	// server for this one voyage
 	Fleet *Fleet
+	// Requests are everyone's Seerr requests in the period (nil without Seerr)
+	Requests []Request
 }
 
 // row is one of the account's sessions
@@ -220,7 +227,7 @@ type scanned struct {
 }
 
 // scan reads one account's sessions into its voyage, titles and sightings; false when it has none.
-func scan(a analysis.Analysis, user int, metadata func(int) (models.PlexMetadata, bool), o others, inactive map[int]bool, rules Rules) (scanned, bool) {
+func scan(a analysis.Analysis, user int, metadata func(int) (models.PlexMetadata, bool), o others, inactive map[int]bool, rules Rules, requests []Request) (scanned, bool) {
 	var rows []row
 	account := ""
 	sessions := a.ForAccount(user)
@@ -260,6 +267,17 @@ func scan(a analysis.Analysis, user int, metadata func(int) (models.PlexMetadata
 			taken[*c.T] = true
 		}
 	}
+	for _, c := range requestScenes(user, sessions, a, o, requests, lastDay, taken, rules) {
+		if c.Tier == "" && cine[c.Kind] {
+			c.Tier = "cine"
+		} else if c.Tier == "" {
+			c.Tier = "loud"
+		}
+		found = append(found, c)
+		if c.T != nil {
+			taken[*c.T] = true
+		}
+	}
 	if c := pearl(marks, user, o, metadata, taken, rules); c != nil {
 		found = append(found, *c)
 	}
@@ -275,13 +293,13 @@ func Build(in Input) (Document, []Image, error) {
 	}
 	metadata, metaKey := memo(a, in.Metadata)
 	isMovie := func(t int) bool { return a.Titles[t].Type == "movie" }
-	sc, ok := scan(a, in.UserID, metadata, othersData(a), in.Inactive, rules)
+	sc, ok := scan(a, in.UserID, metadata, othersData(a), in.Inactive, rules, firstRequests(in.Requests))
 	if !ok {
 		return Document{}, nil, ErrNoSessions
 	}
 	fleet := in.Fleet
 	if fleet == nil {
-		fleet = NewFleet(a, in.Metadata, in.Inactive, rules)
+		fleet = NewFleet(a, in.Metadata, in.Inactive, rules, in.Requests)
 	}
 	account, lastDay, voyage, marks := sc.account, sc.lastDay, sc.voyage, sc.marks
 
@@ -638,7 +656,9 @@ type others struct {
 	firsts  map[int]analysis.Session
 	order   []int // titles in the order first watched on the server
 	people  map[int]*person
-	ranks   []int // accounts in the order they first watched something
+	ranks   []int                      // accounts in the order they first watched something
+	byTitle map[int][]analysis.Session // each title's watched plays
+	rank    map[int]int                // each title's place by how many accounts watched it (ties share the higher)
 }
 
 type person struct {
@@ -648,11 +668,13 @@ type person struct {
 }
 
 func othersData(a analysis.Analysis) others {
-	o := others{viewers: map[int]map[int]bool{}, firsts: map[int]analysis.Session{}, people: map[int]*person{}}
+	o := others{viewers: map[int]map[int]bool{}, firsts: map[int]analysis.Session{}, people: map[int]*person{},
+		byTitle: map[int][]analysis.Session{}, rank: map[int]int{}}
 	for _, s := range a.Sessions {
 		if !s.Watched {
 			continue
 		}
+		o.byTitle[s.Title] = append(o.byTitle[s.Title], s)
 		if o.viewers[s.Title] == nil {
 			o.viewers[s.Title] = map[int]bool{}
 		}
@@ -674,6 +696,15 @@ func othersData(a analysis.Analysis) others {
 			p.days[s.Day] = map[int]bool{}
 		}
 		p.days[s.Day][s.Title] = true
+	}
+	titles := sortedKeys(o.viewers)
+	sort.SliceStable(titles, func(i, j int) bool { return len(o.viewers[titles[i]]) > len(o.viewers[titles[j]]) })
+	for i, t := range titles {
+		if i > 0 && len(o.viewers[t]) == len(o.viewers[titles[i-1]]) {
+			o.rank[t] = o.rank[titles[i-1]]
+		} else {
+			o.rank[t] = i + 1
+		}
 	}
 	return o
 }
@@ -915,7 +946,9 @@ func sightings(marks []Mark, isMovie func(int) bool, solo map[int]bool, lastDay 
 		}
 	}
 	for i := range unique {
-		unique[i].Tier = "loud"
+		if unique[i].Tier == "" { // a sighting can come with its own (a supply boat's, a sealed crate's)
+			unique[i].Tier = "loud"
+		}
 		if cine[unique[i].Kind] || firsts[unique[i].Kind] == i {
 			unique[i].Tier = "cine"
 		}

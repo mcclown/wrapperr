@@ -42,12 +42,22 @@ type Rules struct {
 	PearlOthers int     `json:"pearl_others"`
 	// Albatross: the crews (this many, ties included) with the widest range of genres watched (0 for none)
 	Albatross int `json:"albatross"`
+	// Seerr requests: the treasure hunt is a request watched within TreasureHours of arriving; shared the spoils, a
+	// first request SpoilsCrews or more others watched; the flagship, a first request among the server's FlagshipTop
+	// most watched; up to SupplyBoats arrivals sailed past; the sealed crate, an arrival left unplayed SealedDays or
+	// more; and up to Cargo crates drawn in the hold
+	TreasureHours float64 `json:"treasure_hours"`
+	SpoilsCrews   int     `json:"spoils_crews"`
+	FlagshipTop   int     `json:"flagship_top"`
+	SupplyBoats   int     `json:"supply_boats"`
+	SealedDays    int     `json:"sealed_days"`
+	Cargo         int     `json:"cargo"`
 }
 
 // DefaultRules are the rules as tuned against the 2026 server.
 var DefaultRules = Rules{Shots: 12, RareLine: 10, Narwhal: 3, MidnightNights: 30, MidnightFrom: 2, MidnightTo: 5,
 	MidnightPct: 90, SittingHours: 10, SittingGap: 5, OldSaltFilms: 3, OldSaltBefore: 1980, PearlRating: 9.5, PearlHours: 1,
-	PearlOthers: 2, Albatross: 3}
+	PearlOthers: 2, Albatross: 3, TreasureHours: 24, SpoilsCrews: 8, FlagshipTop: 10, SupplyBoats: 3, SealedDays: 30, Cargo: 30}
 
 // ruleRanges are each rule's allowed values, by its JSON name
 var ruleRanges = []struct {
@@ -71,6 +81,12 @@ var ruleRanges = []struct {
 	{"pearl_hours", 0, 100, func(r *Rules) float64 { return r.PearlHours }, func(r *Rules, v float64) { r.PearlHours = v }},
 	{"pearl_others", 0, 1000, func(r *Rules) float64 { return float64(r.PearlOthers) }, func(r *Rules, v float64) { r.PearlOthers = int(v) }},
 	{"albatross", 0, 100, func(r *Rules) float64 { return float64(r.Albatross) }, func(r *Rules, v float64) { r.Albatross = int(v) }},
+	{"treasure_hours", 1, 720, func(r *Rules) float64 { return r.TreasureHours }, func(r *Rules, v float64) { r.TreasureHours = v }},
+	{"spoils_crews", 1, 1000, func(r *Rules) float64 { return float64(r.SpoilsCrews) }, func(r *Rules, v float64) { r.SpoilsCrews = int(v) }},
+	{"flagship_top", 1, 100, func(r *Rules) float64 { return float64(r.FlagshipTop) }, func(r *Rules, v float64) { r.FlagshipTop = int(v) }},
+	{"supply_boats", 0, 20, func(r *Rules) float64 { return float64(r.SupplyBoats) }, func(r *Rules, v float64) { r.SupplyBoats = int(v) }},
+	{"sealed_days", 1, 366, func(r *Rules) float64 { return float64(r.SealedDays) }, func(r *Rules, v float64) { r.SealedDays = int(v) }},
+	{"cargo", 1, 34, func(r *Rules) float64 { return float64(r.Cargo) }, func(r *Rules, v float64) { r.Cargo = int(v) }},
 }
 
 // Problem is the first rule out of its range, as a message for the admin, or "" when they're all fine.
@@ -110,12 +126,12 @@ func ParseRules(raw []byte) (Rules, error) {
 
 // achievement are the sightings that are achievements: a card says how few crews hold one
 var achievement = map[string]bool{"whale": true, "chart": true, "line": true, "winds": true, "midnight": true, "sitting": true,
-	"oldsalt": true, "pearl": true, "albatross": true}
+	"oldsalt": true, "pearl": true, "albatross": true, "treasure": true, "spoils": true, "flagship": true}
 
 // narwhalKinds are the achievements the narwhal can stand for (not those given to a set number of crews, as the
-// albatross is)
+// albatross and the flagship are)
 var narwhalKinds = map[string]bool{"whale": true, "chart": true, "winds": true, "midnight": true, "sitting": true,
-	"oldsalt": true, "pearl": true}
+	"oldsalt": true, "pearl": true, "treasure": true, "spoils": true}
 
 // Holder is an account holding an achievement.
 type Holder struct {
@@ -139,9 +155,10 @@ func IsAchievement(kind string) bool { return achievement[kind] }
 func Kinds() []string { return append([]string(nil), priority...) }
 
 // NewFleet scans every active account's year once, for the rarity counts and the narwhal.
-func NewFleet(a analysis.Analysis, md func(analysis.Title) (models.PlexMetadata, analysis.Key, bool), inactive map[int]bool, rules Rules) *Fleet {
+func NewFleet(a analysis.Analysis, md func(analysis.Title) (models.PlexMetadata, analysis.Key, bool), inactive map[int]bool, rules Rules, requests []Request) *Fleet {
 	metadata, _ := memo(a, md)
 	o := othersData(a)
+	requests = firstRequests(requests)
 	var users []int
 	seen := map[int]bool{}
 	for _, s := range a.Sessions {
@@ -153,7 +170,7 @@ func NewFleet(a analysis.Analysis, md func(analysis.Title) (models.PlexMetadata,
 	sort.Ints(users)
 	f := &Fleet{Holders: map[string][]Holder{}}
 	for _, user := range users {
-		sc, ok := scan(a, user, metadata, o, inactive, rules)
+		sc, ok := scan(a, user, metadata, o, inactive, rules, requests)
 		if !ok {
 			continue
 		}

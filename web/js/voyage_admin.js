@@ -25,6 +25,15 @@ var VOYAGE_RULES = [
     { key: 'pearl_others', label: 'Rare pearl: other crews who saw it, at most', step: 1, help: "Others on the server who watched it." },
     { key: 'albatross', label: 'Albatross: the crews with the widest range of genres', step: 1,
       help: "This many crews (ties included) with the most genres watched get the albatross. 0 turns it off." },
+    { key: 'treasure_hours', label: 'Treasure hunt: watched within (hours of arriving)', step: 1,
+      help: "A request watched this soon after it arrived in Plex." },
+    { key: 'spoils_crews', label: 'Shared the spoils: other crews who watched it, at least', step: 1,
+      help: "Others who watched a title after you were the first to ask for it." },
+    { key: 'flagship_top', label: 'Flagship: among the server\'s most watched (top)', step: 1,
+      help: "A title you were first to ask for, in the server's top this many by viewers." },
+    { key: 'supply_boats', label: 'Supply boats per voyage, at most', step: 1, help: "Arrivals sailed past, the ones watched most. 0 for none." },
+    { key: 'sealed_days', label: 'Sealed crate: arrived and unplayed for (days)', step: 1, help: "A request that arrived this long before the crew's last play, never played." },
+    { key: 'cargo', label: 'Cargo hold: crates drawn, at most', step: 1, help: "Up to 34, as many as the deck holds. The card still counts them all." },
 ];
 
 var VOYAGE_KINDS = {
@@ -32,6 +41,9 @@ var VOYAGE_KINDS = {
     whale: 'Leviathan (a long show seen end to end)', chart: 'First to chart it', narwhal: 'Narwhal (the rarest achievement)',
     midnight: 'Midnight watch', sitting: 'Longest sitting', line: 'Crossing the line (hours at sea)',
     oldsalt: 'Old salt (old films)', pearl: 'Rare pearl (top rated, few others saw it)', albatross: 'Albatross (the widest range of genres)',
+    flagship: 'Flagship (a first request among the most watched)', spoils: 'Shared the spoils (a first request many watched)',
+    treasure: 'Treasure hunt (a request watched as it arrived)', supply: 'Supply boat (a request arriving)', sealed: 'Sealed crate (a request never opened)',
+    cargo: 'Cargo hold (requests delivered)',
     winds: 'Trade winds (watched every day for weeks)', twin: 'Viewing twin', wreck: 'Wreck (a show left part-way)',
     ghost: 'Ghost ship (nobody else watched it)',
 };
