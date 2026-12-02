@@ -912,13 +912,13 @@ function loadAdminPage() {
         html += '<div class="form_block">';
         
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_plays" title="The end of a list\'s title when it is ordered by plays, as in \'Your top movies by plays\'. Click it to change the order.">\'by plays\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_plays" value="' + wrapperr_sort_plays + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_plays" title="The end of a list\'s title when it is ordered by plays, as in \'Your top movies by plays\'. Click it to change the order.">\'by plays\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_plays" value="' + wrapperr_order_plays + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
 
             html += '<div class="form-group">';
-            html += '<label for="wrapperr_sort_duration" title="The end of a list\'s title when it is ordered by duration, as in \'Your top movies by duration\'. Click it to change the order.">\'by duration\' alternative:<br>';
-            html += '<input type="text" class="form-control" id="wrapperr_sort_duration" value="' + wrapperr_sort_duration + '" autocomplete="off" placeholder="" required /><br>';
+            html += '<label for="wrapperr_order_duration" title="The end of a list\'s title when it is ordered by duration, as in \'Your top movies by duration\'. Click it to change the order.">\'by duration\' alternative:<br>';
+            html += '<input type="text" class="form-control" id="wrapperr_order_duration" value="' + wrapperr_order_duration + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -1175,8 +1175,8 @@ function set_wrapperr_customization_call() {
     wrapperr_minute_plural = document.getElementById("wrapperr_minute_plural").value;
     wrapperr_second = document.getElementById("wrapperr_second").value;
     wrapperr_second_plural = document.getElementById("wrapperr_second_plural").value;
-    wrapperr_sort_plays = document.getElementById("wrapperr_sort_plays").value;
-    wrapperr_sort_duration = document.getElementById("wrapperr_sort_duration").value;
+    wrapperr_order_plays = document.getElementById("wrapperr_order_plays").value;
+    wrapperr_order_duration = document.getElementById("wrapperr_order_duration").value;
     
     wrapperr_customization_form = {
         "clear_cache" : clear_cache,
@@ -1306,8 +1306,8 @@ function set_wrapperr_customization_call() {
             "wrapperr_minute_plural" : wrapperr_minute_plural,
             "wrapperr_second" : wrapperr_second,
             "wrapperr_second_plural" : wrapperr_second_plural,
-            "wrapperr_sort_plays" : wrapperr_sort_plays,
-            "wrapperr_sort_duration" : wrapperr_sort_duration
+            "wrapperr_order_plays" : wrapperr_order_plays,
+            "wrapperr_order_duration" : wrapperr_order_duration
         }
     };
 

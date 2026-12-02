@@ -240,8 +240,10 @@ function order_switch(div_id) {
     for(var i = 0; i < list.orders.length; i++) {
         dots += '<span' + (i == list.at ? ' class="on"' : '') + '></span>';
     }
-    return ' <button type="button" class="order-switch" onclick="next_order(\'' + div_id + '\');" title="' + order_attr(next.words) + '">'
-        + '<span class="order-words">' + list.orders[list.at].words + '</span><span class="order-dots" aria-hidden="true">' + dots + '</span></button>';
+    // Says what it does: the order it's in, and the next
+    var says = order_html(list.orders[list.at].words + ' (next: ' + next.words + ')');
+    return ' <button type="button" class="order-switch" onclick="next_order(\'' + div_id + '\');" title="' + says + '" aria-label="' + says + '">'
+        + '<span class="order-words">' + order_html(list.orders[list.at].words) + '</span><span class="order-dots" aria-hidden="true">' + dots + '</span></button>';
 }
 
 // Shows an ordered list in its next order, keeping keyboard focus on its switch
@@ -255,15 +257,14 @@ function next_order(div_id) {
     }
 }
 
-// The words for an order, from the customised text ("by plays"). Links shared before they were words for a title
-// carry button text ("Sort by plays"), so a leading "Sort " is dropped
+// The words for an order, from the customised text ("by plays"); links shared before there were any have the defaults
 function order_words(order) {
     var defaults = {plays: 'by plays', duration: 'by duration'};
-    var words = functions['wrapperr_sort_' + order] || defaults[order] || order;
-    return words.replace(/^Sort /, '');
+    var words = functions['wrapperr_order_' + order] || defaults[order] || order;
+    return words;
 }
 
-function order_attr(text) {
+function order_html(text) {
     return String(text).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 }
 

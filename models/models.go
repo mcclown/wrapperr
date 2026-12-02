@@ -122,8 +122,8 @@ type WrapperrCustomize struct {
 	WrapperrMinutePlural                        string `json:"wrapperr_minute_plural"`
 	WrapperrSecond                              string `json:"wrapperr_second"`
 	WrapperrSecondPlural                        string `json:"wrapperr_second_plural"`
-	WrapperrSortPlays                           string `json:"wrapperr_sort_plays"`
-	WrapperrSortDuration                        string `json:"wrapperr_sort_duration"`
+	WrapperrOrderPlays                           string `json:"wrapperr_order_plays"`
+	WrapperrOrderDuration                        string `json:"wrapperr_order_duration"`
 }
 
 type MovieBirthDecadeResult struct {

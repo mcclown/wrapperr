@@ -121,8 +121,8 @@
         "wrapperr_minute_plural":"minutes",
         "wrapperr_second":"second",
         "wrapperr_second_plural":"seconds",
-        "wrapperr_sort_plays":"by plays",
-        "wrapperr_sort_duration":"by duration",
+        "wrapperr_order_plays":"by plays",
+        "wrapperr_order_duration":"by duration",
         "get_user_show_stats_buddy":true
     },
     "tautulli_config": [

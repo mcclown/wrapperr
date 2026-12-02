@@ -298,8 +298,8 @@ function get_config(cookie) {
                 wrapperr_minute_plural = result.data.wrapperr_customize.wrapperr_minute_plural;
                 wrapperr_second = result.data.wrapperr_customize.wrapperr_second;
                 wrapperr_second_plural = result.data.wrapperr_customize.wrapperr_second_plural;
-                wrapperr_sort_plays = result.data.wrapperr_customize.wrapperr_sort_plays;
-                wrapperr_sort_duration = result.data.wrapperr_customize.wrapperr_sort_duration;
+                wrapperr_order_plays = result.data.wrapperr_customize.wrapperr_order_plays;
+                wrapperr_order_duration = result.data.wrapperr_customize.wrapperr_order_duration;
 
                 username = result.username;
 
