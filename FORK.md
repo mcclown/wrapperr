@@ -26,7 +26,7 @@ Rules:
 
 | # | Theme | Branch | PR | Stacked on | Status | Upstream-able | Last review |
 |---|---|---|---|---|---|---|---|
-| A1 | Seerr request statistics | `seerr-requests` | #1 | main | open | yes | |
+| A1 | Seerr request statistics | `seerr-requests` | #1 | main | open | yes |; 2026-12-02: only first requests count (per title, per season for shows, over Seerr's whole history, shared 5-minute cache), code review medium (5 important and 1 nit fixed, 1 nit kept: titles keyed by TMDB ID on purpose) |
 | A2 | Seerr trendsetters and followers | `seerr-trendsetter` | #2 | `seerr-requests` | in develop, PR open | yes | 2026-11-11: season credit, posters, requests split into personal and server-wide; code and security review (1 medium fixed) |
 | S | Hardening for exposure through a Cloudflare tunnel | `fork/hardening` | #3 | main | in develop, PR open | yes | 2026-11-06: code-review high (10 fixed), medium (2 fixed), security-review (0 at bar; 2 lower fixed), medium (2 of 3 fixed); 2026-11-07: no-session fix (anonymous share links), medium (1 fixed), medium (clean) |
 | C | Viewing analysis (per-account layer, Go) | `fork/viewing-analysis` | #4 | S | in develop, PR open | yes | 2026-11-06: code-review high (3 medium + 6 low; medium and 4 low fixed, rest documented), security-review (0 at bar), medium (1 fixed) |
