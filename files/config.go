@@ -1048,6 +1048,16 @@ func VerifyNonEmptyCustomValues(config models.WrapperrConfig, config_default mod
 		config.WrapperrCustomize.WrapperrSortDuration = config_default.WrapperrCustomize.WrapperrSortDuration
 	}
 
+	// The orders were button text ("Sort by plays") and now end a list's title ("Your top movies by plays"): the old
+	// defaults move to the new ones
+	if config.WrapperrCustomize.WrapperrSortPlays == "Sort by plays" {
+		config.WrapperrCustomize.WrapperrSortPlays = config_default.WrapperrCustomize.WrapperrSortPlays
+	}
+
+	if config.WrapperrCustomize.WrapperrSortDuration == "Sort by duration" {
+		config.WrapperrCustomize.WrapperrSortDuration = config_default.WrapperrCustomize.WrapperrSortDuration
+	}
+
 	return config, nil
 
 }
