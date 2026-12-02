@@ -240,9 +240,9 @@ function order_switch(div_id) {
     for(var i = 0; i < list.orders.length; i++) {
         dots += '<span' + (i == list.at ? ' class="on"' : '') + '></span>';
     }
-    // Says what it does: the order it's in, and the next
+    // Says what it does: the order it's in and the next for screen readers; the tooltip (not read again) only the next
     var says = order_html(list.orders[list.at].words + ' (next: ' + next.words + ')');
-    return ' <button type="button" class="order-switch" onclick="next_order(\'' + div_id + '\');" title="' + says + '" aria-label="' + says + '">'
+    return ' <button type="button" class="order-switch" onclick="next_order(\'' + div_id + '\');" title="' + order_html('next: ' + next.words) + '" aria-label="' + says + '">'
         + '<span class="order-words">' + order_html(list.orders[list.at].words) + '</span><span class="order-dots" aria-hidden="true">' + dots + '</span></button>';
 }
 
