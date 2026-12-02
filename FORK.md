@@ -43,6 +43,8 @@ Rules:
 | J | Voyage achievements: midnight watch, longest sitting, narwhal, rarity counts, the shot cap, the admin voyage page (`/admin/voyage`, `config/voyage_rules.json`) | `fork/voyage-achievements` | #15 | H + I | in develop, PR open | maybe || 2026-12-01: code review high with security over J, K and L together (10: 8 fixed, 1 nit fixed, 1 nit left: request days count whole days from the server's midnight rather than the account's zone); medium re-review of the fixes (9: 5 important and 3 nits fixed, 1 nit moot) |
 | K | Voyage achievements from Plex metadata: old salt, rare pearl, albatross | `fork/voyage-achievements-meta` | #16 | J | in develop, PR open | maybe || 2026-12-01: code review high with security over J, K and L together (10: 8 fixed, 1 nit fixed, 1 nit left: request days count whole days from the server's midnight rather than the account's zone); medium re-review of the fixes (9: 5 important and 3 nits fixed, 1 nit moot) |
 | L | Voyage request sightings from Seerr: treasure hunt, shared the spoils, flagship, supply boats, sealed crate, cargo hold | `fork/voyage-requests` | #17 | K + A2 | in develop, PR open | maybe || 2026-12-01: code review high with security over J, K and L together (10: 8 fixed, 1 nit fixed, 1 nit left: request days count whole days from the server's midnight rather than the account's zone); medium re-review of the fixes (9: 5 important and 3 nits fixed, 1 nit moot) |
+| M | Top lists say their order in the title ("Your top movies by plays"), clicked to switch, with a faint dot for each order; replaces the sort button above the list | `fork/view-list-order` | | main | in develop, no PR yet | yes | |
+| N | Request lists' orders in their titles too; your requests open with your followers on the left, the chart and top request beside them | `fork/view-requests-layout` | | A2 + M | in develop, no PR yet | with A | |
 
 Household splitting (split by device) was dropped on 2026-11-06 as too inaccurate, and theme B
 (fuller play records for it) went with it: every calculation is per Plex account.
@@ -62,6 +64,8 @@ parents are in.
 - fork/view-compare-requests
 - fork/view-log-map
 - fork/voyage-requests
+- fork/view-list-order
+- fork/view-requests-layout
 <!-- /merge-order -->
 
 ## Develop-only files
