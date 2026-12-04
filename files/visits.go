@@ -219,10 +219,15 @@ func scheduleVisitsSaveLocked() {
 	}
 }
 
-// SaveVisits writes config/visits.json now, through a temporary file so a reader never sees half of it
+// SaveVisits writes config/visits.json now if it has changes waiting, through a temporary file so a reader never
+// sees half of it
 func SaveVisits() {
 	visitsMu.Lock()
 	defer visitsMu.Unlock()
+	if visitsTimer == nil {
+		return
+	}
+	visitsTimer.Stop()
 	visitsTimer = nil
 	if visits == nil || visitsKeep {
 		return

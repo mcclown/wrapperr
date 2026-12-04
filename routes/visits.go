@@ -42,48 +42,57 @@ func rememberSignIn(plexToken string, userID int) {
 	signedIn[sha256.Sum256([]byte(plexToken))] = userID
 }
 
-// signedInAs is the Plex account behind a request's session (0 for none), and whether it is an admin's. A sign-in
-// not seen yet is checked with Plex once; anonymous visitors, who have no session, never are.
-func signedInAs(context *gin.Context, config models.WrapperrConfig) (int, bool) {
-	header := context.GetHeader("Authorization")
-	if !strings.HasPrefix(header, "Bearer ") {
-		return 0, false
+// shareViewer is who opened a share link, from the request's Authorization header: an admin, the Plex account
+// behind a sign-in (0 if it can't be told), or nobody signed in (anonymous). A sign-in not seen yet is checked with
+// Plex once; anonymous visitors, who have no session, never are.
+func shareViewer(header string, config models.WrapperrConfig) (viewer int, admin bool, anonymous bool) {
+	if header == "" {
+		return 0, false, true
 	}
-	payload, err := modules.ParseToken(strings.TrimPrefix(header, "Bearer "), config.PrivateKey)
+	adminConfig, err := files.GetAdminConfig()
 	if err != nil {
-		return 0, false
+		return 0, false, false
+	}
+	payload, _, err := middlewares.AuthGetPayloadFromAuthorization(header, config, adminConfig)
+	if err != nil {
+		return 0, false, true // a stale or unknown session is nobody in particular
 	} else if payload.Admin {
-		return 0, true
+		return 0, true, false
 	} else if payload.AuthToken == "" {
-		return 0, false
+		return 0, false, true
 	}
 	signedInMu.Lock()
 	known := signedIn[sha256.Sum256([]byte(payload.AuthToken))]
 	signedInMu.Unlock()
 	if known != 0 {
-		return known, false
+		return known, false, false
 	}
 	plexUser, err := modules.PlexAuthValidateToken(payload.AuthToken, config.ClientKey, config.WrapperrVersion)
 	if err != nil || plexUser.ID <= 0 {
-		return 0, false
+		return 0, false, false
 	}
 	rememberSignIn(payload.AuthToken, plexUser.ID)
-	return plexUser.ID, false
+	return plexUser.ID, false, false
 }
 
 // countShareOpen counts a share link opened by someone other than its owner (or an admin): every open, and those
-// of its voyage
+// of its voyage. It is counted in the background, so the link never waits on Plex; a sign-in Plex can't name is
+// not counted, as it may be the owner's.
 func countShareOpen(context *gin.Context, config models.WrapperrConfig, owner int, voyage bool) {
 	if !config.PlexAuth || owner <= 0 {
 		return
 	}
-	if viewer, admin := signedInAs(context, config); admin || viewer == owner {
-		return
-	}
-	files.RecordVisit(owner, files.VisitShareOpen)
-	if voyage {
-		files.RecordVisit(owner, files.VisitShareVoyageOpen)
-	}
+	header := context.GetHeader("Authorization")
+	go func() {
+		viewer, admin, anonymous := shareViewer(header, config)
+		if admin || viewer == owner || (viewer == 0 && !anonymous) {
+			return
+		}
+		files.RecordVisit(owner, files.VisitShareOpen)
+		if voyage {
+			files.RecordVisit(owner, files.VisitShareVoyageOpen)
+		}
+	}()
 }
 
 // ApiVoyageEnd is told by the voyage page when a signed-in user's own voyage reaches its end (once a page load).
@@ -151,13 +160,15 @@ func ApiGetVisits(context *gin.Context) {
 	stats := files.GetVisits()
 
 	names := map[int]string{}
+	ignored := map[int]bool{}
 	for _, user := range users {
 		names[user.UserID] = user.User
+		ignored[user.UserID] = user.Ignore
 	}
 	rows := []visitRow{}
 	for key, account := range stats.Accounts {
 		id, err := strconv.Atoi(key)
-		if err != nil {
+		if err != nil || ignored[id] {
 			continue
 		}
 		name := names[id]

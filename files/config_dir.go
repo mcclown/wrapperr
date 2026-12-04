@@ -12,6 +12,10 @@ func UseConfigDir(dir string) (restore func()) {
 	oldAdmin, oldUsers := admin_config_path, usersPath
 	admin_config_path, usersPath = filepath.Join(dir, "admin.json"), filepath.Join(dir, "users.json")
 	visitsMu.Lock()
+	if visitsTimer != nil {
+		visitsTimer.Stop()
+		visitsTimer = nil
+	}
 	oldVisitsPath, oldVisits, oldKeep := visitsPath, visits, visitsKeep
 	visitsPath, visits, visitsKeep = filepath.Join(dir, "visits.json"), nil, false
 	visitsMu.Unlock()
