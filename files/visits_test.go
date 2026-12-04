@@ -47,9 +47,9 @@ func TestLogOpensFromLog(t *testing.T) {
 		"2026/01/02 09:00:00 New wrap request.",
 		"2026/01/02 09:00:02 Getting stats for: alice Alice Smith Jr 101 alice@example.com",
 		"2026/01/02 09:01:00 Admin requesting user statistics.",
-		"2026/01/02 09:01:01 Getting stats for: bob Bob 102 bob@example.com", // an admin's
-		"2026/01/02 09:02:00 Getting stats for: carol Carol 103 ",            // the voyage refreshing: no request first
-		"2026/01/02 09:03:00 New wrap request.",                              // refused before its stats
+		"2026/01/02 09:01:01 Getting stats for: bob Bob 102 bob@example.com",    // an admin's
+		"2026/01/02 09:02:00 Getting stats for: carol Carol 103 ",               // the voyage refreshing: no request first
+		"2026/01/02 09:03:00 New wrap request.",                                 // refused before its stats
 		"2026/01/02 09:10:00 Getting stats for: dave Dave 104 dave@example.com", // too long after it to be its own
 		"not a log line",
 		"2026/01/02 09:20:00 New wrap request.",
