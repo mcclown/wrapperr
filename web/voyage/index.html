@@ -84,7 +84,7 @@ canvas#sea:active { cursor: grabbing; }
 .btn[aria-pressed="true"], .btn.icon[data-on="true"] { background: var(--brass); color: var(--ink); border-color: var(--brass-hi); }
 /* Play and sound show an icon only: both icons sit in the button and data-on picks one, so it never changes size. Their
    label says what a tap does, so they carry no aria-pressed (a pressed "Mute" would read as already muted) */
-.btn.icon { display: inline-flex; align-items: center; justify-content: center; min-width: 3em; }
+.btn.icon { display: inline-flex; align-items: center; justify-content: center; min-width: max(3em, 44px); }  /* a comfortable tap */
 .btn.icon svg { display: block; width: 1.4em; height: 1.4em; }  /* one line of text high, so it lines up with the other buttons */
 .btn.icon[data-on="true"] .when-off, .btn.icon[data-on="false"] .when-on { display: none; }
 #fs { display: none; }
@@ -124,7 +124,6 @@ canvas#sea:active { cursor: grabbing; }
   .sea-state { font-size: 0.8rem; }
   .legend { display: none; }
   .btn { padding: 7px 12px; }
-  .btn.icon { min-width: 44px; }  /* a comfortable tap */
   .highlight { top: calc(env(safe-area-inset-top, 0px) + 100px); gap: 10px; }
   .highlight img, .highlight .emblem { width: 48px; height: 72px; }
   .highlight .coin { top: -10px; right: 4px; width: 38px; height: 38px; }  /* the card is nearly full width here */
