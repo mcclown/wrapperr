@@ -2943,7 +2943,7 @@ async function offerShare(after) {
     try {
       let hash = await currentLink();
       if (hash === null) {
-        const data = await api("get/statistics", { caching: false, cache_limit: 0, plex_identity: "" });
+        const data = await api("get/statistics", { caching: false, cache_limit: 0, plex_identity: "", share: true });
         const functions = { ...f.wrapperr_customize, plex_auth: f.plex_auth, create_share_links: f.create_share_links, wrapperr_version: f.wrapperr_version };
         hash = (await api("create/share-link", { data, functions })).data;
       }
@@ -2960,6 +2960,14 @@ async function offerShare(after) {
       button.textContent = "Couldn't make a link"; button.title = e.message; button.disabled = false;
     }
   };
+}
+// Tells Wrapperr a signed-in user's own voyage reached its end, once a page load, for the admin's visit stats (not
+// for a share link, an admin's preview, mock mode or a static export)
+let endTold = false;
+function reachedEnd() {
+  if (endTold || exported || shared !== null || previewUser() !== null || MOCK.id) return;
+  endTold = true;
+  fetch(new URL("../api/set/voyage-end", location.href), { method: "POST", keepalive: true, headers: { Authorization: cookie("wrapperr-user") } }).catch(() => {});
 }
 // The user's live share link, if it carries the voyage: its "<id>-<hash>", or null
 async function currentLink() {
@@ -3361,7 +3369,7 @@ function tick() {
     for (const it of creatures) if (tierOf(it.c) === "cine") slow = Math.min(slow, 0.35 + 0.65 * THREE.MathUtils.smoothstep(Math.abs(it.day - day - 0.3), 0.3, 1.6));
     day += dt * speed * daysPerSecond * (reduced ? 1 : slow);
     sailing = Math.min(1.3, speed * (reduced ? 1 : slow));
-    if (day >= D.lastDay + 0.95) { day = D.lastDay + 0.95; setPlaying(false); if (!finished) { finished = true; showLog(); } }
+    if (day >= D.lastDay + 0.95) { day = D.lastDay + 0.95; setPlaying(false); if (!finished) { finished = true; showLog(); reachedEnd(); } }
   }
   const wt = weather(day);
   if (jumped || firstFrame) { wSmooth.storm = wt.storm; wSmooth.night = wt.night; }

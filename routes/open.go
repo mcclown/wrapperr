@@ -458,6 +458,8 @@ func ApiGetShareLink(context *gin.Context) {
 		}
 		share_link_object.VoyageImages = nil
 
+		countShareOpen(context, config, share_link_object.UserID, len(share_link_object.Voyage) > 0)
+
 		ipString := utilities.GetOriginIPString(context)
 		log.Println("Retrieved Wrapperr share link made by User ID/with hash: " + fileName + "." + ipString)
 

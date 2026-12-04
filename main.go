@@ -137,6 +137,14 @@ func main() {
 		log.Println("Warning: admin_networks is set but trusted_proxies is empty. Requests through a reverse proxy or tunnel can't be told apart and are refused admin access.")
 	}
 
+	// Visit stats: started from the server log's statistics requests in the wrapped period if there are none yet
+	// (only with Plex Auth: without it requests aren't tied to a signed-in account)
+	visitsFrom := time.Unix(int64(config.WrappedStart), 0)
+	if config.WrappedDynamic {
+		visitsFrom = time.Now().AddDate(0, 0, -config.WrappedDynamicDays)
+	}
+	files.LoadVisits(visitsFrom, config.PlexAuth)
+
 	// Initialize Router
 	router := initRouter(config)
 
@@ -226,6 +234,7 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			auth.POST("/validate/plex-auth", routes.ApiValidatePlexAuth)
 			auth.POST("/get/user-share-link", routes.ApiGetUserShareLink)
 			auth.POST("/delete/user-share-link", routes.ApiDeleteUserShareLink)
+			auth.POST("/set/voyage-end", middlewares.RateLimit(20, time.Minute), routes.ApiVoyageEnd)
 		}
 
 		// Must include an auth token (With admin)
@@ -251,6 +260,7 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			admin.POST("/get/users/:userId/voyage", routes.ApiGetUserVoyage)
 			admin.POST("/get/voyage-rules", routes.ApiGetVoyageRules)
 			admin.POST("/set/voyage-rules", routes.ApiSetVoyageRules)
+			admin.POST("/get/visits", routes.ApiGetVisits)
 			admin.POST("/get/users/:userId/ignore", routes.ApiIgnoreUser)
 			admin.POST("/set/users/:userId/timezone", routes.ApiSetUserTimezone)
 			admin.POST("/lookup/users/timezones", routes.ApiLookupUserTimezones)
@@ -348,6 +358,11 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		// The voyage's rules, and who found what across the server
 		adminPages.GET(root+"/admin/voyage", func(c *gin.Context) {
 			c.HTML(http.StatusOK, "voyage.html", nil)
+		})
+
+		// Who has visited, and what they opened
+		adminPages.GET(root+"/admin/visits", func(c *gin.Context) {
+			c.HTML(http.StatusOK, "visits.html", nil)
 		})
 	}
 

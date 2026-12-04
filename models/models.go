@@ -230,6 +230,8 @@ type GetLoginURL struct {
 
 type SearchWrapperrRequest struct {
 	PlexIdentity string `json:"plex_identity"`
+	// For making a share link (the voyage page's Share button), not for reading: not counted as opening the log
+	Share bool `json:"share"`
 }
 
 type CacheWrapperrRequest struct {
