@@ -12,8 +12,8 @@ func UseConfigDir(dir string) (restore func()) {
 	oldAdmin, oldUsers := admin_config_path, usersPath
 	admin_config_path, usersPath = filepath.Join(dir, "admin.json"), filepath.Join(dir, "users.json")
 	visitsMu.Lock()
-	oldVisitsPath, oldVisits := visitsPath, visits
-	visitsPath, visits = filepath.Join(dir, "visits.json"), nil
+	oldVisitsPath, oldVisits, oldKeep := visitsPath, visits, visitsKeep
+	visitsPath, visits, visitsKeep = filepath.Join(dir, "visits.json"), nil, false
 	visitsMu.Unlock()
 	return func() {
 		configMutex.Lock()
@@ -25,7 +25,7 @@ func UseConfigDir(dir string) (restore func()) {
 			visitsTimer.Stop()
 			visitsTimer = nil
 		}
-		visitsPath, visits = oldVisitsPath, oldVisits
+		visitsPath, visits, visitsKeep = oldVisitsPath, oldVisits, oldKeep
 		visitsMu.Unlock()
 	}
 }

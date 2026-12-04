@@ -50,7 +50,8 @@ async function loadShared() {
   let why = "Couldn't reach the server.", logOnly = false;
   try {
     const reply = await fetch(new URL("../api/get/share-link", location.href),
-      { method: "POST", headers: { "Content-Type": "application/json;charset=UTF-8" }, body: JSON.stringify({ hash: shared, voyage: true }) });
+      // The sign-in, if any, only tells the owner opening their own link apart for the admin's visit stats
+      { method: "POST", headers: { "Content-Type": "application/json;charset=UTF-8", Authorization: cookie("wrapperr-user") }, body: JSON.stringify({ hash: shared, voyage: true }) });
     const result = await reply.json().catch(() => ({}));
     if (reply.ok && result.voyage) return result.voyage;
     logOnly = reply.ok;

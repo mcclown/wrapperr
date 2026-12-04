@@ -91,7 +91,7 @@ function show_visits() {
     var since = 'Voyage opens, voyage ends and share links are counted from ' + visits.since + ', when visits started being kept. ';
     since += visits.log_since ? 'Log opens before then were read back from the server log, from ' + visits.log_since + '.' : 'Log opens are counted from then too.';
     box.appendChild(visit_el('p', 'visits-note', since));
-    box.appendChild(visit_el('p', 'visits-note', 'Times are the server\'s. Opening the same thing again within 10 minutes counts once. Share link opens are by anyone with the link, not its owner; in brackets, how many of them opened the voyage.'));
+    box.appendChild(visit_el('p', 'visits-note', 'Times are the server\'s. Opening the same thing again within 10 minutes counts once. Share link opens are by anyone with the link other than its owner, and opens of the same link within 10 minutes of each other count once, whoever opened it; in brackets, how many of them opened the voyage. An account with share link opens but no visit made its link before visits were kept.'));
 
     if (rows.length === 0) {
         box.appendChild(visit_el('p', '', 'Nobody has visited yet.'));
@@ -139,8 +139,8 @@ function fill_visits_table() {
     rows.forEach(function(r) {
         var row = visit_el('tr');
         row.appendChild(visit_el('td', '', r.username));
-        row.appendChild(visit_el('td', '', r.first));
-        row.appendChild(visit_el('td', '', r.last));
+        row.appendChild(visit_el('td', '', r.first || 'Before ' + visits.since));
+        row.appendChild(visit_el('td', '', r.last || 'Before ' + visits.since));
         row.appendChild(visit_el('td', 'visits-number', r.days));
         row.appendChild(visit_el('td', 'visits-number', r.log_opens));
         row.appendChild(visit_el('td', 'visits-number', r.voyage_opens));

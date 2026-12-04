@@ -59,7 +59,10 @@ func TestLogOpensFromLog(t *testing.T) {
 		"2026/01/02 09:20:05 Getting stats for: grace Grace 107 grace@example.com", // both requests used up
 	}, "\n")
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local)
-	opens := LogOpensFromLog(strings.NewReader(logText), from)
+	opens, oldest := LogOpensFromLog(strings.NewReader(logText), from)
+	if !oldest.Equal(time.Date(2025, 12, 30, 10, 0, 0, 0, time.Local)) {
+		t.Fatalf("oldest %v", oldest)
+	}
 	var ids []int
 	for _, open := range opens {
 		ids = append(ids, open.UserID)
@@ -89,6 +92,8 @@ func useVisitsDir(t *testing.T) string {
 func TestVisitsRoundTrip(t *testing.T) {
 	dir := useVisitsDir(t)
 	RecordVisit(5, VisitLog)
+	RecordVisit(5, VisitVoyageEnd) // no voyage served: not counted
+	RecordVisit(5, VisitVoyage)
 	RecordVisit(5, VisitVoyageEnd)
 	RecordVisit(5, VisitShareMade)
 	RecordVisit(6, VisitShareOpen)
@@ -153,5 +158,35 @@ func TestVisitsBackfillOnlyWhenNew(t *testing.T) {
 	LoadVisits(time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local), true)
 	if got := GetVisits(); len(got.Accounts) != 0 || !got.LogSince.IsZero() {
 		t.Fatalf("an existing file was filled from the log: %+v", got)
+	}
+}
+
+func TestUnreadableVisitsKept(t *testing.T) {
+	dir := useVisitsDir(t)
+	// A folder where the file should be can't be read as one, like a file without permission
+	os.Mkdir(filepath.Join(dir, "visits.json"), 0755)
+	os.WriteFile(filepath.Join(dir, "visits.json", "inside"), []byte("x"), 0644)
+	LoadVisits(time.Time{}, true)
+	RecordVisit(3, VisitLog)
+	SaveVisits()
+	if info, err := os.Stat(filepath.Join(dir, "visits.json")); err != nil || !info.IsDir() {
+		t.Fatalf("the unreadable visit stats were written over: %v", err)
+	}
+	if GetVisits().Accounts["3"] == nil {
+		t.Fatal("not counted in memory")
+	}
+}
+
+func TestNothingToReadBackWritesNothing(t *testing.T) {
+	dir := useVisitsDir(t)
+	LoadVisits(time.Time{}, true) // no wrapperr.log here
+	visitsMu.Lock()
+	saving := visitsTimer != nil
+	visitsMu.Unlock()
+	if saving {
+		t.Fatal("an empty visits.json is to be written, so a later start couldn't read the log back")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "visits.json")); !os.IsNotExist(err) {
+		t.Fatalf("visits.json written: %v", err)
 	}
 }

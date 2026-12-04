@@ -42,24 +42,42 @@ func rememberSignIn(plexToken string, userID int) {
 	signedIn[sha256.Sum256([]byte(plexToken))] = userID
 }
 
-// signedInAs is the Plex account behind a request's session, if it has been seen, without asking Plex
-func signedInAs(context *gin.Context, config models.WrapperrConfig) int {
+// signedInAs is the Plex account behind a request's session (0 for none), and whether it is an admin's. A sign-in
+// not seen yet is checked with Plex once; anonymous visitors, who have no session, never are.
+func signedInAs(context *gin.Context, config models.WrapperrConfig) (int, bool) {
 	header := context.GetHeader("Authorization")
 	if !strings.HasPrefix(header, "Bearer ") {
-		return 0
+		return 0, false
 	}
 	payload, err := modules.ParseToken(strings.TrimPrefix(header, "Bearer "), config.PrivateKey)
-	if err != nil || payload.Admin || payload.AuthToken == "" {
-		return 0
+	if err != nil {
+		return 0, false
+	} else if payload.Admin {
+		return 0, true
+	} else if payload.AuthToken == "" {
+		return 0, false
 	}
 	signedInMu.Lock()
-	defer signedInMu.Unlock()
-	return signedIn[sha256.Sum256([]byte(payload.AuthToken))]
+	known := signedIn[sha256.Sum256([]byte(payload.AuthToken))]
+	signedInMu.Unlock()
+	if known != 0 {
+		return known, false
+	}
+	plexUser, err := modules.PlexAuthValidateToken(payload.AuthToken, config.ClientKey, config.WrapperrVersion)
+	if err != nil || plexUser.ID <= 0 {
+		return 0, false
+	}
+	rememberSignIn(payload.AuthToken, plexUser.ID)
+	return plexUser.ID, false
 }
 
-// countShareOpen counts a share link opened by someone other than its owner: every open, and those of its voyage
+// countShareOpen counts a share link opened by someone other than its owner (or an admin): every open, and those
+// of its voyage
 func countShareOpen(context *gin.Context, config models.WrapperrConfig, owner int, voyage bool) {
-	if !config.PlexAuth || owner <= 0 || signedInAs(context, config) == owner {
+	if !config.PlexAuth || owner <= 0 {
+		return
+	}
+	if viewer, admin := signedInAs(context, config); admin || viewer == owner {
 		return
 	}
 	files.RecordVisit(owner, files.VisitShareOpen)

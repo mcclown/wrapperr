@@ -73,6 +73,8 @@ var (
 	visitsMu    sync.Mutex
 	visits      *Visits
 	visitsTimer *time.Timer
+	// visitsKeep is set when config/visits.json is there but couldn't be read or kept aside: it isn't written over
+	visitsKeep bool
 )
 
 // LoadVisits reads config/visits.json, or starts it (from the server log's statistics requests) when there is
@@ -104,27 +106,36 @@ func loadVisitsLocked(from time.Time, backfill bool) {
 		aside := visitsPath + ".corrupt-" + time.Now().Format("20060102-150405")
 		log.Println("Failed to read the visit stats (config/visits.json), so new ones are started and the old file is kept as " + filepath.Base(aside) + ". Error: " + err.Error())
 		if err := os.Rename(visitsPath, aside); err != nil {
-			log.Println("Failed to keep the unreadable visit stats aside. Error: " + err.Error())
+			log.Println("Failed to keep the unreadable visit stats aside, so new ones are not saved. Error: " + err.Error())
+			visitsKeep, backfill = true, false
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		// Not readable now (permissions, a lock): start empty in memory, but don't write over it
-		log.Println("Failed to open the visit stats (config/visits.json). Error: " + err.Error())
-		backfill = false
+		// Not readable now (permissions, a lock): counted in memory only, not written over it
+		log.Println("Failed to open the visit stats (config/visits.json), so new ones are not saved. Error: " + err.Error())
+		visitsKeep, backfill = true, false
 	}
 
 	visits = &Visits{Since: time.Now(), Accounts: map[string]*VisitAccount{}}
 	if backfill {
 		if file, err := os.Open(filepath.Join(filepath.Dir(visitsPath), "wrapperr.log")); err == nil {
-			opens := LogOpensFromLog(file, from)
+			opens, oldest := LogOpensFromLog(file, from)
 			file.Close()
 			for _, open := range opens {
 				visits.record(open.UserID, VisitLog, open.At)
 			}
-			visits.LogSince = from
-			log.Println("Visit stats started, with " + strconv.Itoa(len(opens)) + " statistics requests read back from the server log.")
+			if len(opens) > 0 {
+				// From the wrapped period's start, or the log's first line if it starts later
+				visits.LogSince = from
+				if oldest.After(from) {
+					visits.LogSince = oldest
+				}
+				log.Println("Visit stats started, with " + strconv.Itoa(len(opens)) + " statistics requests read back from the server log.")
+				scheduleVisitsSaveLocked()
+			}
 		}
 	}
-	scheduleVisitsSaveLocked()
+	// Otherwise the file is first written when something is counted, so a start without Plex Auth doesn't stop a
+	// later one from reading the log back
 }
 
 // RecordVisit counts what an account did now. A user ID of 0 or less (no Plex account) is not counted.
@@ -159,6 +170,10 @@ func (v *Visits) record(userID int, kind VisitKind, at time.Time) {
 	case VisitVoyage:
 		account.Voyage.add(at)
 	case VisitVoyageEnd:
+		// Only after the voyage was served (within a day), as the end is the page's word alone
+		if account.Voyage.Last.IsZero() || at.Sub(account.Voyage.Last) > 24*time.Hour {
+			return
+		}
 		account.VoyageEnd.add(at)
 	case VisitShareMade:
 		account.ShareMade = at
@@ -199,7 +214,7 @@ func GetVisits() Visits {
 }
 
 func scheduleVisitsSaveLocked() {
-	if visitsTimer == nil {
+	if visitsTimer == nil && !visitsKeep {
 		visitsTimer = time.AfterFunc(visitSaveDelay, SaveVisits)
 	}
 }
@@ -209,7 +224,7 @@ func SaveVisits() {
 	visitsMu.Lock()
 	defer visitsMu.Unlock()
 	visitsTimer = nil
-	if visits == nil {
+	if visits == nil || visitsKeep {
 		return
 	}
 	raw, err := json.MarshalIndent(visits, "", "    ")
@@ -254,12 +269,12 @@ var logLine = regexp.MustCompile(`^(\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}) (.*)$`)
 // user sync are in between)
 const logPairing = 2 * time.Minute
 
-// LogOpensFromLog reads the users' own statistics requests from wrapperr.log, from the given time on. "Getting
+// LogOpensFromLog reads the users' own statistics requests from wrapperr.log, from the given time on, and the time
+// of the log's first line. "Getting
 // stats for: <username> <friendly name> <user ID> <email>" is also logged for an admin's requests, the voyage
 // and caching, so only one following a user's "New wrap request." (logged first by a user's request alone) is
 // taken. The log's times are the server's local time.
-func LogOpensFromLog(r io.Reader, from time.Time) []LogOpen {
-	var opens []LogOpen
+func LogOpensFromLog(r io.Reader, from time.Time) (opens []LogOpen, oldest time.Time) {
 	var pending []time.Time
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -271,6 +286,9 @@ func LogOpensFromLog(r io.Reader, from time.Time) []LogOpen {
 		at, err := time.ParseInLocation("2006/01/02 15:04:05", m[1], time.Local)
 		if err != nil {
 			continue
+		}
+		if oldest.IsZero() {
+			oldest = at
 		}
 		message := m[2]
 		if message == "New wrap request." {
@@ -292,7 +310,7 @@ func LogOpensFromLog(r io.Reader, from time.Time) []LogOpen {
 			opens = append(opens, LogOpen{UserID: id, At: at})
 		}
 	}
-	return opens
+	return opens, oldest
 }
 
 // logUserID is the user ID in "<username> <friendly name> <user ID> <email>": the last word, or the one before an
