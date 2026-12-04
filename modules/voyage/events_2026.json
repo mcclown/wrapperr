@@ -1,5 +1,5 @@
 {
-  "_source": "Drafted from Wikipedia's '2026' article (Events section), read 15 Oct 2026. Edit freely: date (YYYY-MM-DD), kind (politics, science, sport, culture, world), headline, blurb. The voyage shows one event a month: the one marked \"pick\": true, or else the month's first. December's story is a joke.",
+  "_source": "Drafted from Wikipedia's '2026' article (Events section), read 15 Oct 2026. Edit freely: date (YYYY-MM-DD), kind (politics, science, sport, culture, world), headline, blurb. The voyage shows one event a month: the one marked \"pick\": true, or else the month's first. November's and December's stories were added by hand later, and December's is a joke.",
   "events": [
     {"date": "2026-01-01", "kind": "politics", "headline": "Bulgaria joins the euro", "blurb": "Bulgaria becomes the 21st member of the eurozone."},
     {"date": "2026-01-03", "kind": "world", "pick": true, "headline": "US strikes Venezuela", "blurb": "US airstrikes end with the capture of President Nicolás Maduro."},
