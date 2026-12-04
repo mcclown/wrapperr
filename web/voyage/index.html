@@ -81,8 +81,12 @@ canvas#sea:active { cursor: grabbing; }
 .letterbox::before, .letterbox::after { content: ""; position: fixed; left: 0; right: 0; height: 0; background: #05080b; transition: height 0.5s ease; pointer-events: none; }
 .letterbox::before { top: 0; } .letterbox::after { bottom: 0; }
 .letterbox.on::before, .letterbox.on::after { height: 8vh; }
-.btn[aria-pressed="true"] { background: var(--brass); color: var(--ink); border-color: var(--brass-hi); }
-#play { min-width: 5.5em; }
+.btn[aria-pressed="true"], .btn.icon[data-on="true"] { background: var(--brass); color: var(--ink); border-color: var(--brass-hi); }
+/* Play and sound show an icon only: both icons sit in the button and data-on picks one, so it never changes size. Their
+   label says what a tap does, so they carry no aria-pressed (a pressed "Mute" would read as already muted) */
+.btn.icon { display: inline-flex; align-items: center; justify-content: center; min-width: 3em; }
+.btn.icon svg { display: block; width: 1.4em; height: 1.4em; }  /* one line of text high, so it lines up with the other buttons */
+.btn.icon[data-on="true"] .when-off, .btn.icon[data-on="false"] .when-on { display: none; }
 #fs { display: none; }
 .can-fs #fs { display: inline-block; }
 .speeds { display: inline-flex; gap: 4px; }
@@ -120,6 +124,7 @@ canvas#sea:active { cursor: grabbing; }
   .sea-state { font-size: 0.8rem; }
   .legend { display: none; }
   .btn { padding: 7px 12px; }
+  .btn.icon { min-width: 44px; }  /* a comfortable tap */
   .highlight { top: calc(env(safe-area-inset-top, 0px) + 100px); gap: 10px; }
   .highlight img, .highlight .emblem { width: 48px; height: 72px; }
   .highlight .coin { top: -10px; right: 4px; width: 38px; height: 38px; }  /* the card is nearly full width here */
@@ -147,7 +152,6 @@ canvas#sea:active { cursor: grabbing; }
   .controls { padding-top: 4px; gap: 0; }
   .row { flex-wrap: nowrap; gap: 6px; }
   .btn { padding: 3px 9px; font-size: 0.85rem; }
-  #play { min-width: 4.8em; }
   .legend { display: none; }
   .track { height: 32px; }
   .track input { top: 12px; }
@@ -192,14 +196,14 @@ canvas#sea:active { cursor: grabbing; }
 
 <div class="controls" id="controls">
   <div class="row">
-    <button class="btn" id="play" aria-pressed="false">▶ Sail</button>
+    <button class="btn icon" id="play" data-on="false" aria-label="Sail" title="Sail"><svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg><svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" fill="currentColor"/></svg></button>
     <span class="speeds" id="speeds">
       <button class="btn" data-speed="0.5" aria-pressed="false">½×</button>
       <button class="btn" data-speed="1" aria-pressed="true">1×</button>
       <button class="btn" data-speed="2" aria-pressed="false">2×</button>
     </span>
     <button class="btn" id="fs" aria-label="Full screen">⛶</button>
-    <button class="btn sound" id="sound" aria-pressed="true" hidden>♪ Sound on</button>
+    <button class="btn icon sound" id="sound" data-on="true" aria-label="Mute" title="Mute" hidden><svg class="when-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15 9a4.2 4.2 0 0 1 0 6M17.5 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="when-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <span class="legend" id="legend"></span>
   </div>
   <div class="track">

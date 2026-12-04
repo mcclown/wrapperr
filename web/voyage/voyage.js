@@ -2592,10 +2592,15 @@ $("legend").innerHTML = Object.entries(KIND_NAME).map(([k, n]) => `<span><i styl
 // ---- Playback ------------------------------------------------------------------------
 let day = 0, playing = false, speed = reduced ? 0.5 : 1, finished = false;
 const daysPerSecond = LAST / SECONDS;
+// Play and sound are icon-only: data-on picks the icon (in the CSS), and the label and tooltip say what a tap does.
+// No aria-pressed: a pressed button labelled "Mute" would read as already muted.
+function labelButton(id, on, label) {
+  const b = $(id);
+  b.dataset.on = on; b.setAttribute("aria-label", label); b.title = label;
+}
 function setPlaying(on) {
   playing = on;
-  $("play").textContent = on ? "❚❚ Pause" : "▶ Sail";
-  $("play").setAttribute("aria-pressed", on);
+  labelButton("play", on, on ? "Pause" : "Sail");
 }
 // Music: the theme starts with "Set sail" (browsers only allow sound after a tap) and loops
 const music = (await musicThere) ? new Audio(MUSIC_URL) : null;
@@ -2605,7 +2610,7 @@ function playMusic() {
   if (!music || !musicOn) return;
   music.play().then(() => { $("sound").hidden = false; }).catch(() => { $("sound").hidden = false; musicOn = false; showSound(); });
 }
-function showSound() { $("sound").textContent = musicOn ? "♪ Sound on" : "♪ Sound off"; $("sound").setAttribute("aria-pressed", musicOn); }
+function showSound() { labelButton("sound", musicOn, musicOn ? "Mute" : "Unmute"); }
 $("sound").addEventListener("click", () => {
   musicOn = !musicOn; showSound();
   if (musicOn) playMusic(); else music?.pause();
