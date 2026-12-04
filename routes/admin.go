@@ -252,6 +252,7 @@ func ApiSetConfig(context *gin.Context) {
 
 	if config.WrapperrRoot != originalRoot {
 		log.Println("Root changed, attempting Wrapperr restart.")
+		files.SaveVisits() // the last few seconds' visits, not yet written
 		err = utilities.RestartSelf()
 		if err != nil {
 			log.Println("Failed to restart. Error: " + err.Error())

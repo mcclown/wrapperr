@@ -560,3 +560,52 @@ a {
     border-bottom: 1px solid rgba(128, 128, 128, 0.35);
     vertical-align: top;
 }
+
+/* The visits admin page */
+.visits-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.visits-table th {
+    padding: 0;
+    white-space: nowrap;
+}
+
+.visits-table td {
+    white-space: nowrap;
+}
+
+.visits-table .visits-number {
+    text-align: right;
+}
+
+.visits-sort {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 0.3em 0.5em;
+    min-height: 44px;
+    width: 100%;
+    text-align: left;
+}
+
+.visits-totals {
+    margin: 0.5em 0;
+    padding-left: 1.2em;
+    text-align: left;
+}
+
+.visits-note {
+    font-size: 0.85em;
+    opacity: 0.85;
+}
+
+.visits-others summary {
+    cursor: pointer;
+    min-height: 44px;
+    line-height: 44px;
+}

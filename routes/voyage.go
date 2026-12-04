@@ -61,23 +61,24 @@ func cacheOn(context *gin.Context, config models.WrapperrConfig) bool {
 }
 
 // refreshAndSail brings the play cache up to date from Tautulli, as a statistics request does, then answers with
-// the account's voyage.
-func refreshAndSail(context *gin.Context, user models.WrapperrUser, config models.WrapperrConfig, adminConfig models.AdminConfig) {
+// the account's voyage. It reports whether the voyage was sent.
+func refreshAndSail(context *gin.Context, user models.WrapperrUser, config models.WrapperrConfig, adminConfig models.AdminConfig) bool {
 	if _, _, err := modules.GetWrapperStatistics(user.User, user.FriendlyName, user.UserID, user.Email, config, adminConfig, true, 0); err != nil {
 		log.Println("Failed to refresh the play cache for a voyage. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get statistics."})
-		return
+		return false
 	}
 	document, err := modules.VoyageForUser(user.UserID, config)
 	if errors.Is(err, voyage.ErrNoSessions) {
 		context.JSON(http.StatusNotFound, gin.H{"error": "No plays to sail through yet."})
-		return
+		return false
 	} else if err != nil {
 		log.Println("Failed to build a voyage. Error: " + err.Error())
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to build the voyage."})
-		return
+		return false
 	}
 	context.JSON(http.StatusOK, document)
+	return true
 }
 
 // voyageOn is whether users are offered the voyage: it is switched on, and it has the Plex logins and the play
@@ -235,7 +236,10 @@ func ApiGetVoyage(context *gin.Context) {
 		context.JSON(http.StatusUnauthorized, gin.H{"error": "User is not active."})
 		return
 	}
-	refreshAndSail(context, user, config, adminConfig)
+	rememberSignIn(payload.AuthToken, plexUser.ID)
+	if refreshAndSail(context, user, config, adminConfig) {
+		files.RecordVisit(plexUser.ID, files.VisitVoyage)
+	}
 }
 
 // VoyagePagePolicy is the voyage page's Content Security Policy, in place of the site-wide one: everything from

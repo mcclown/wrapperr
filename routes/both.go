@@ -124,6 +124,10 @@ func ApiCreateShareLink(context *gin.Context) {
 		return
 	}
 
+	if config.PlexAuth {
+		files.RecordVisit(user_id, files.VisitShareMade)
+	}
+
 	ipString := utilities.GetOriginIPString(context)
 	log.Println("Saved new Wrapperr share link for " + user_name + " (" + strconv.Itoa(user_id) + ")." + ipString)
 
@@ -346,6 +350,15 @@ func ApiWrapperGetStatistics(context *gin.Context) {
 		context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save user history entry."})
 		context.Abort()
 		return
+	}
+
+	// A signed-in user's own statistics: their log opened (without Plex Auth anyone can ask for anyone's by name,
+	// so nothing is counted)
+	if config.PlexAuth {
+		rememberSignIn(payload.AuthToken, userId)
+		if !wrapperr_request.Share {
+			files.RecordVisit(userId, files.VisitLog)
+		}
 	}
 
 	context.JSON(http.StatusOK, wrapperrReply)

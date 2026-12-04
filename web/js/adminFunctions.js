@@ -423,6 +423,10 @@ function VoyagePageRedirect() {
     window.location.href = root+"/admin/voyage";
 }
 
+function VisitsPageRedirect() {
+    window.location.href = root+"/admin/visits";
+}
+
 function UsersPageRedirect() {
     window.location.href = root+"/admin/users";
 }
