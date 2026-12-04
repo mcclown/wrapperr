@@ -2587,10 +2587,11 @@ $("legend").innerHTML = Object.entries(KIND_NAME).map(([k, n]) => `<span><i styl
 // ---- Playback ------------------------------------------------------------------------
 let day = 0, playing = false, speed = reduced ? 0.5 : 1, finished = false;
 const daysPerSecond = LAST / SECONDS;
-// Play and sound are icon-only: the pressed state picks the icon (in the CSS), and the label and tooltip say what a tap does
+// Play and sound are icon-only: data-on picks the icon (in the CSS), and the label and tooltip say what a tap does.
+// No aria-pressed: a pressed button labelled "Mute" would read as already muted.
 function labelButton(id, on, label) {
   const b = $(id);
-  b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", label); b.title = label;
+  b.dataset.on = on; b.setAttribute("aria-label", label); b.title = label;
 }
 function setPlaying(on) {
   playing = on;
