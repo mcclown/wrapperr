@@ -83,6 +83,8 @@ func seerrGet(seerrConfig models.SeerrConfig, endpoint string, parameters url.Va
 	if err != nil {
 		log.Println("Failed to read Seerr server response. Error: " + err.Error())
 		return nil, errors.New("Failed to read Seerr response.")
+	} else if res.StatusCode == http.StatusNotFound {
+		return nil, errSeerrNotFound
 	} else if res.StatusCode != 200 {
 		// Do not reflect the upstream response body back to the caller
 		log.Println("Seerr server responded with status code: " + strconv.Itoa(res.StatusCode))
@@ -91,6 +93,9 @@ func seerrGet(seerrConfig models.SeerrConfig, endpoint string, parameters url.Va
 
 	return body, nil
 }
+
+// errSeerrNotFound is Seerr's 404: for a title, that TMDB has no such ID
+var errSeerrNotFound = errors.New("Seerr server responded with status code 404.")
 
 // Verifies that Seerr can be reached and that the API key is accepted.
 func SeerrTestConnection(seerrConfig models.SeerrConfig) (bool, error) {

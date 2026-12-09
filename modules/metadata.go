@@ -260,6 +260,10 @@ func RefreshMetadataInBackground(days []models.WrapperrDay, servers []models.Tau
 				log.Println("Failed to refresh Plex metadata. Error: " + err.Error())
 			} else if fetched > 0 {
 				log.Println("Fetched Plex metadata for " + strconv.Itoa(fetched) + " titles in " + time.Since(start).Round(time.Second).String() + ".")
+				// New TMDB IDs: look up where those titles stream, when the subscription figures are on
+				if config, err := files.GetConfig(); err == nil {
+					RefreshWatchProvidersInBackground(config)
+				}
 			}
 		}
 	}()
