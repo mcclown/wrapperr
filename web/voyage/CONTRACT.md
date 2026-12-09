@@ -115,7 +115,7 @@ should try it again. Only the titles with the most hours have `art`.
 | `supply` | a request arriving, up to 3 (those watched most); `loud` | hours watched | `day`: when it arrived |
 | `sealed` | the sealed crate: the earliest request that arrived 30+ days before the account's last play and was never played; `ambient` | days since it arrived | `landed`: the day it arrived; `day`: 30 days after |
 | `cargo` | the cargo hold: a crate for every title requested that arrived (once, though asked for more than once); `ambient` | titles arrived | `days`: each crate's day (up to 30 drawn); `day`: the last arrival; `t` is null |
-| `plunder` | the year's plunder: what the streaming subscriptions covering what the account watched would have cost (see below); `loud`, on `lastDay` or the last clear day before it | the total, in whole units of the currency | `plunder`: `currency` (put before a price, as `$`), `total`, `services` (`name`, `months`; most months first) and `uncovered` (titles played on no subscription service); `t` is null |
+| `plunder` | the year's plunder: what the streaming subscriptions covering what the account watched would have cost (see below); `loud`, 8 days before `lastDay` (or the nearest clear day) | the total, in whole units of the currency | `plunder`: `currency` (put before a price, as `$`), `total`, `services` (`name`, `months`; most months first) and `uncovered` (titles played on no subscription service); `t` is null |
 
 The request sightings come from Seerr (when it is on): the period's requests, read at most every 10 minutes, matched
 to Plex accounts (unmatched and ignored requesters are left out) and to titles by Plex rating key. Credit for the

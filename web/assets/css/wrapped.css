@@ -951,13 +951,15 @@ hr {
 }
 
 .subscriptions-name {
-    width: 8em;
+    flex: 0 1 8em;
+    min-width: 0;
     font-weight: bold;
     overflow-wrap: anywhere;
 }
 
 .subscriptions-bar {
-    flex: 1;
+    flex: 1 1 4em;
+    min-width: 3em;
     height: 1em;
     border-radius: 0.4em;
     overflow: hidden;
@@ -970,7 +972,8 @@ hr {
 }
 
 .subscriptions-months {
-    width: 5.5em;
+    flex: 0 0 auto;
+    min-width: 5.5em;
     text-align: right;
     white-space: nowrap;
 }

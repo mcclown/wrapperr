@@ -37,6 +37,7 @@ const (
 	TradeWinds        = 30 // dolphins: something watched every day for this many days running
 	ChartFollowers    = 2  // first to chart it: first on the server to watch a title added this year, and this many others followed
 	TwinMin           = 5  // a viewing twin has at least this many watched titles in common
+	PlunderBefore     = 8  // the plunder sits this many days before the voyage's last day
 )
 
 // Milestones are the hours a voyage can cross the line at: the biggest passed counts.
@@ -339,12 +340,13 @@ func Build(in Input) (Document, []Image, error) {
 		}
 	}
 
-	// The year's plunder sits near the end of the voyage (its last clear day)
+	// The year's plunder sits near the end of the voyage: PlunderBefore days before its last day (or the nearest clear
+	// day), so its card is read before the captain's log comes up
 	withPlunder := func(found []Creature) []Creature {
 		if in.Plunder == nil {
 			return found
 		}
-		return append(found, Creature{Kind: "plunder", Day: lastDay, N: float64(in.Plunder.Total), Tier: "loud", Plunder: in.Plunder})
+		return append(found, Creature{Kind: "plunder", Day: max(lastDay-PlunderBefore, 0), N: float64(in.Plunder.Total), Tier: "loud", Plunder: in.Plunder})
 	}
 	achieved := withPlunder(achieve(sc.found, in.UserID, fleet, rules))
 	creatures := spaceOut(achieved, lastDay, eggDays)

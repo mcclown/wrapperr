@@ -120,7 +120,7 @@ function show_subs() {
 
     // The figures
     var shown = subs.accounts.filter(function(a) { return a.shown; });
-    box.appendChild(subs_el('h4', '', 'About ' + subs_money(Math.round(subs.total)) + ' across ' + subs.accounts.length + ' accounts'));
+    box.appendChild(subs_el('h4', '', 'About ' + (subs.table.currency || '') + Math.round(subs.total).toLocaleString('en-AU') + ' across ' + subs.accounts.length + ' accounts'));
     box.appendChild(subs_el('p', 'visits-note', shown.length + ' of them are shown their figure. Each month, the cheapest set of services streaming everything the account played that month; titles on no priced service are left out.'));
     if (subs.accounts.length > 0) {
         var scroll = subs_el('div', 'visits-scroll');
@@ -136,7 +136,7 @@ function show_subs() {
             row.appendChild(subs_el('td', 'visits-number', subs_money(a.total)));
             row.appendChild(subs_el('td', 'subs-wrap', subs_services(a.services) || 'None'));
             row.appendChild(subs_el('td', '', a.covered + ', ' + a.uncovered + ', ' + a.unknown));
-            row.appendChild(subs_el('td', '', a.shown ? 'Yes' : 'Not yet'));
+            row.appendChild(subs_el('td', '', a.shown ? 'Yes' : a.unknown > 0 ? 'Not yet' : 'No: nothing on a priced service'));
             var months = subs_el('td');
             if (a.months.length) {
                 var details = subs_el('details');

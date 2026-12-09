@@ -316,12 +316,12 @@ func TestPlunder(t *testing.T) {
 	if len(found) != 1 || found[0].T != nil || found[0].N != 123 || found[0].Tier != "loud" || found[0].Plunder != plunder {
 		t.Fatalf("plunder: %+v", found)
 	}
-	// On the voyage's last day, or a clear day before it
+	// PlunderBefore days before the voyage's last day, or the nearest clear day
 	at := found[0].Day
 	if found[0].At != nil {
 		at = *found[0].At
 	}
-	if found[0].Day != doc.LastDay || at > doc.LastDay || at < doc.LastDay-14 {
+	if found[0].Day != doc.LastDay-PlunderBefore || at > doc.LastDay || at < doc.LastDay-PlunderBefore-14 {
 		t.Errorf("plunder on day %d (at %d), last day %d", found[0].Day, at, doc.LastDay)
 	}
 	if raw, _ := json.Marshal(found[0]); !strings.Contains(string(raw), `"plunder":{"currency":"$","total":123,"services":[{"name":"Stan","months":2}],"uncovered":1}`) {
