@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,6 +74,8 @@ func metadataStale(entry models.PlexMetadata, cached bool, lastPlay int64, now t
 		return now.Sub(checked) >= metadataMissingRetry
 	case now.Sub(checked) >= metadataMaxAge:
 		return true
+	case !entry.IDs:
+		return true // fetched before the GUIDs were kept: once more, for the TMDB ID
 	case entry.MediaType == "show":
 		return lastPlay > entry.Checked && now.Sub(checked) >= metadataShowRecheck
 	}
@@ -113,6 +116,7 @@ func tautulliMetadata(server models.TautulliConfig, ratingKey int, now time.Time
 				Genres         []string   `json:"genres"`
 				Thumb          string     `json:"thumb"`
 				Art            string     `json:"art"`
+				Guids          []string   `json:"guids"`
 			} `json:"data"`
 		} `json:"response"`
 	}
@@ -145,7 +149,20 @@ func tautulliMetadata(server models.TautulliConfig, ratingKey int, now time.Time
 		entry.Genres = []string{}
 	}
 	entry.Thumb, entry.Art = data.Thumb, data.Art
+	entry.TMDB, entry.IDs = tmdbFromGuids(data.Guids), true
 	return entry, true, nil
+}
+
+// tmdbFromGuids is the TMDB ID among a title's Plex GUIDs ("tmdb://550"), or 0 without one
+func tmdbFromGuids(guids []string) int {
+	for _, guid := range guids {
+		if rest, ok := strings.CutPrefix(guid, "tmdb://"); ok {
+			if id, err := strconv.Atoi(rest); err == nil && id > 0 {
+				return id
+			}
+		}
+	}
+	return 0
 }
 
 // refreshMetadata fetches metadata for the wanted titles that have none in cached, or whose metadata is stale, and

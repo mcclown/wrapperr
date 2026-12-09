@@ -43,7 +43,8 @@ func fakeMetadata(t *testing.T, replies map[string]string, calls *int32) models.
 const (
 	movieMetadata = `{"rating_key":"10","media_type":"movie","year":"2025","added_at":"1753481502","children_count":0,
 		"rating":"6.1","audience_rating":"6.4","content_rating":"PG-13","genres":["Comedy","Sport"],
-		"thumb":"/library/metadata/10/thumb/1790957743","art":"/library/metadata/10/art/1790957743","summary":"x"}`
+		"thumb":"/library/metadata/10/thumb/1790957743","art":"/library/metadata/10/art/1790957743","summary":"x",
+		"guids":["imdb://tt1951266","tmdb://131634","tvdb://257"]}`
 	showMetadata = `{"rating_key":"30","media_type":"show","year":"2025","added_at":"1746568629","children_count":18,
 		"rating":"","audience_rating":"7.4","content_rating":"TV-MA","genres":null,
 		"thumb":"/library/metadata/30/thumb/1","art":"/library/metadata/30/art/1"}`
@@ -64,12 +65,12 @@ func TestTautulliMetadata(t *testing.T) {
 	}
 	if movie.MediaType != "movie" || movie.Year != 2025 || movie.AddedAt != 1753481502 || movie.Episodes != 0 ||
 		movie.Rating != 6.1 || movie.AudienceRating != 6.4 || movie.ContentRating != "PG-13" || len(movie.Genres) != 2 ||
-		movie.Art != "/library/metadata/10/art/1790957743" || movie.Checked != now.Unix() {
+		movie.Art != "/library/metadata/10/art/1790957743" || movie.Checked != now.Unix() || movie.TMDB != 131634 || !movie.IDs {
 		t.Fatalf("movie read as %+v", movie)
 	}
 
 	show, _, _ := tautulliMetadata(server, 30, now)
-	if show.Episodes != 18 || show.Rating != 0 || show.AudienceRating != 7.4 || show.Genres == nil {
+	if show.Episodes != 18 || show.Rating != 0 || show.AudienceRating != 7.4 || show.Genres == nil || show.TMDB != 0 || !show.IDs {
 		t.Fatalf("show read as %+v", show)
 	}
 
@@ -111,10 +112,11 @@ func TestMetadataStale(t *testing.T) {
 		want     bool
 	}{
 		{"not cached", models.PlexMetadata{}, false, 0, true},
-		{"movie", models.PlexMetadata{MediaType: "movie", Checked: checked}, true, now.Unix(), false},
-		{"show played since", models.PlexMetadata{MediaType: "show", Checked: checked}, true, checked + 1, true},
-		{"show not played since", models.PlexMetadata{MediaType: "show", Checked: checked}, true, checked - 1, false},
-		{"show checked today", models.PlexMetadata{MediaType: "show", Checked: now.Unix() - 60}, true, now.Unix(), false},
+		{"movie", models.PlexMetadata{MediaType: "movie", Checked: checked, IDs: true}, true, now.Unix(), false},
+		{"movie fetched before its GUIDs were kept", models.PlexMetadata{MediaType: "movie", Checked: checked}, true, now.Unix(), true},
+		{"show played since", models.PlexMetadata{MediaType: "show", Checked: checked, IDs: true}, true, checked + 1, true},
+		{"show not played since", models.PlexMetadata{MediaType: "show", Checked: checked, IDs: true}, true, checked - 1, false},
+		{"show checked today", models.PlexMetadata{MediaType: "show", Checked: now.Unix() - 60, IDs: true}, true, now.Unix(), false},
 		{"missing, recent", models.PlexMetadata{Missing: true, Checked: now.Unix() - 29*day}, true, now.Unix(), false},
 		{"missing, a month on", models.PlexMetadata{Missing: true, Checked: now.Unix() - 30*day}, true, now.Unix(), true},
 		{"known before, missing today", models.PlexMetadata{MediaType: "show", Missing: true, Checked: now.Unix() - 60}, true, now.Unix(), false},
