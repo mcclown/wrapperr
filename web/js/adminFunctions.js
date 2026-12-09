@@ -427,6 +427,10 @@ function VisitsPageRedirect() {
     window.location.href = root+"/admin/visits";
 }
 
+function SubscriptionsPageRedirect() {
+    window.location.href = root+"/admin/subscriptions";
+}
+
 function UsersPageRedirect() {
     window.location.href = root+"/admin/users";
 }
