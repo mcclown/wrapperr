@@ -2,7 +2,7 @@
 
 A mock becomes a real sighting by moving into a scene module in `../scenes/` (as the midnight watch, the narwhal and
 the longest sitting have, in `scenes/achievements.js`, and the old salt, the rare pearl and the albatross, in
-`scenes/meta.js`, and the Seerr scenes, in `scenes/requests.js`; the shared helpers are in `scenes/common.js`).
+`scenes/meta.js`, and the Seerr scenes, in `scenes/requests.js`, and the plunder, in `scenes/plunder.js`; the shared helpers are in `scenes/common.js`).
 A scene marked `mockOnly` is for mock mode only (the cargo hold's sizes). A scene module
 default-exports its scenes, each a mock as below plus:
 

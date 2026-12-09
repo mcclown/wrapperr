@@ -15,6 +15,7 @@ import (
 	"github.com/aunefyren/wrapperr/models"
 	"github.com/aunefyren/wrapperr/modules/analysis"
 	"github.com/aunefyren/wrapperr/modules/subscriptions"
+	"github.com/aunefyren/wrapperr/modules/voyage"
 )
 
 // The subscription figures: for each account, roughly what the streaming subscriptions covering what it watched
@@ -474,4 +475,17 @@ func UserSubscriptions(userID int, config models.WrapperrConfig, a *analysis.Ana
 		out.Months = append(out.Months, models.WrapperrSubscriptionMonth{Month: m.Month, Services: m.Services})
 	}
 	return out
+}
+
+// voyagePlunder is an account's figure for its voyage, or nil without one to show.
+func voyagePlunder(userID int, config models.WrapperrConfig, a *analysis.Analysis) *voyage.Plunder {
+	figure := UserSubscriptions(userID, config, a)
+	if figure == nil {
+		return nil
+	}
+	plunder := &voyage.Plunder{Currency: figure.Currency, Total: figure.Total, Services: []voyage.PlunderService{}, Uncovered: figure.Uncovered}
+	for _, s := range figure.Services {
+		plunder.Services = append(plunder.Services, voyage.PlunderService{Name: s.Name, Months: s.Months})
+	}
+	return plunder
 }

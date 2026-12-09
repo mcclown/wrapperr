@@ -301,3 +301,34 @@ func TestImagesAndContract(t *testing.T) {
 		t.Fatal("with posters off there are no images")
 	}
 }
+
+func TestPlunder(t *testing.T) {
+	s := newSea(show("Binge", 100))
+	for day := 0; day < 40; day++ {
+		s.play(1, "sailor", 0, day, 101+day, 30)
+	}
+	plunder := &Plunder{Currency: "$", Total: 123, Services: []PlunderService{{Name: "Stan", Months: 2}}, Uncovered: 1}
+	doc, _, err := Build(Input{Analysis: s.a, UserID: 1, Generated: time.Unix(0, 0), Plunder: plunder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := creatures(doc)["plunder"]
+	if len(found) != 1 || found[0].T != nil || found[0].N != 123 || found[0].Tier != "loud" || found[0].Plunder != plunder {
+		t.Fatalf("plunder: %+v", found)
+	}
+	// On the voyage's last day, or a clear day before it
+	at := found[0].Day
+	if found[0].At != nil {
+		at = *found[0].At
+	}
+	if found[0].Day != doc.LastDay || at > doc.LastDay || at < doc.LastDay-14 {
+		t.Errorf("plunder on day %d (at %d), last day %d", found[0].Day, at, doc.LastDay)
+	}
+	if raw, _ := json.Marshal(found[0]); !strings.Contains(string(raw), `"plunder":{"currency":"$","total":123,"services":[{"name":"Stan","months":2}],"uncovered":1}`) {
+		t.Errorf("plunder as JSON: %s", raw)
+	}
+	none, _, _ := Build(Input{Analysis: s.a, UserID: 1, Generated: time.Unix(0, 0)})
+	if len(creatures(none)["plunder"]) != 0 {
+		t.Error("a plunder without a figure")
+	}
+}

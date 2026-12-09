@@ -48,7 +48,7 @@ var cine = map[string]bool{"kraken": true, "serpent": true, "whale": true, "char
 
 // priority is the order sightings are placed in when they would clash
 var priority = []string{"kraken", "serpent", "whale", "chart", "flagship", "spoils", "treasure", "narwhal", "albatross", "oldsalt", "midnight", "sitting", "line", "winds", "twin",
-	"pearl", "supply", "wreck", "ghost", "sealed", "cargo"}
+	"pearl", "supply", "wreck", "ghost", "sealed", "cargo", "plunder"}
 
 // rank is a kind's place in priority
 func rank(kind string) int {
@@ -145,6 +145,24 @@ type Creature struct {
 	Hours  *float64 `json:"hours,omitempty"`
 	Landed *int     `json:"landed,omitempty"`
 	Days   []int    `json:"days,omitempty"`
+	// The plunder's: what the subscriptions covering the voyage's titles would have cost
+	Plunder *Plunder `json:"plunder,omitempty"`
+}
+
+// Plunder is what the streaming subscriptions covering what the account watched would have cost, month by month at
+// today's prices (see package subscriptions): the total in whole units of the currency, the services and the months
+// each would have taken (most first), and how many titles were on no subscription service.
+type Plunder struct {
+	Currency  string           `json:"currency"`
+	Total     int              `json:"total"`
+	Services  []PlunderService `json:"services"`
+	Uncovered int              `json:"uncovered"`
+}
+
+// PlunderService is a service and the months it would have taken.
+type PlunderService struct {
+	Name   string `json:"name"`
+	Months int    `json:"months"`
 }
 
 // Dated is an event or an easter egg, as in the events file, with its day in the voyage.
@@ -188,6 +206,8 @@ type Input struct {
 	Fleet *Fleet
 	// Requests are everyone's Seerr requests in the period (nil without Seerr)
 	Requests []Request
+	// Plunder is the account's subscription figure, nil without one
+	Plunder *Plunder
 }
 
 // row is one of the account's sessions
@@ -319,14 +339,21 @@ func Build(in Input) (Document, []Image, error) {
 		}
 	}
 
-	achieved := achieve(sc.found, in.UserID, fleet, rules)
+	// The year's plunder sits near the end of the voyage (its last clear day)
+	withPlunder := func(found []Creature) []Creature {
+		if in.Plunder == nil {
+			return found
+		}
+		return append(found, Creature{Kind: "plunder", Day: lastDay, N: float64(in.Plunder.Total), Tier: "loud", Plunder: in.Plunder})
+	}
+	achieved := withPlunder(achieve(sc.found, in.UserID, fleet, rules))
 	creatures := spaceOut(achieved, lastDay, eggDays)
 	if hasKind(achieved, "narwhal") && !hasKind(creatures, "narwhal") {
 		// No room for the narwhal after its achievement: lay the voyage out again without it, so the shot it held
 		// goes back to the next rarest sighting
 		without := rules
 		without.Narwhal = 0
-		creatures = spaceOut(achieve(sc.found, in.UserID, fleet, without), lastDay, eggDays)
+		creatures = spaceOut(withPlunder(achieve(sc.found, in.UserID, fleet, without)), lastDay, eggDays)
 	}
 	marks = pick(marks, isMovie)
 

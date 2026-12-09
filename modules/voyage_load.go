@@ -88,6 +88,7 @@ func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (bu
 			Rules:     sea.rules,
 			Fleet:     sea.fleet,
 			Requests:  sea.requests,
+			Plunder:   voyagePlunder(userID, config, &sea.analysis),
 			Generated: time.Now(),
 			ImageBase: voyageImageBase(config),
 			Images:    config.WrapperrCustomize.EnablePosters,
@@ -203,5 +204,5 @@ func voyageFingerprint(config models.WrapperrConfig, seerr []models.SeerrRequest
 		day = time.Now().In(zone).Format("2006-01-02")
 	}
 	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day, seerrDigest(seerr),
-		voyageImageBase(config), strconv.FormatBool(config.WrapperrCustomize.EnablePosters)}, "|"), users, nil
+		voyageImageBase(config), strconv.FormatBool(config.WrapperrCustomize.EnablePosters), files.SubscriptionFileStamps()}, "|"), users, nil
 }

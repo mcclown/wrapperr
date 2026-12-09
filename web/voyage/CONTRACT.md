@@ -115,12 +115,23 @@ should try it again. Only the titles with the most hours have `art`.
 | `supply` | a request arriving, up to 3 (those watched most); `loud` | hours watched | `day`: when it arrived |
 | `sealed` | the sealed crate: the earliest request that arrived 30+ days before the account's last play and was never played; `ambient` | days since it arrived | `landed`: the day it arrived; `day`: 30 days after |
 | `cargo` | the cargo hold: a crate for every title requested that arrived (once, though asked for more than once); `ambient` | titles arrived | `days`: each crate's day (up to 30 drawn); `day`: the last arrival; `t` is null |
+| `plunder` | the year's plunder: what the streaming subscriptions covering what the account watched would have cost (see below); `loud`, on `lastDay` or the last clear day before it | the total, in whole units of the currency | `plunder`: `currency` (put before a price, as `$`), `total`, `services` (`name`, `months`; most months first) and `uncovered` (titles played on no subscription service); `t` is null |
 
 The request sightings come from Seerr (when it is on): the period's requests, read at most every 10 minutes, matched
 to Plex accounts (unmatched and ignored requesters are left out) and to titles by Plex rating key. Credit for the
 flagship and the spoils goes to a title's first requester only. A request sighting never takes a title another
 sighting (the kraken's, a ghost ship's and so on) stands for, and a title has at most one of them. The
 static export reads Seerr as it runs, as the server does.
+
+The plunder comes with the subscription figures on (the `subscriptions_enabled` setting, with Seerr), when the region
+has prices and most (80%) of the account's titles have been looked up. For each calendar month of the period, in the
+server's time zone, it takes the titles played that month (a show counts if any episode was; plays under 5 minutes
+don't) and the cheapest set of subscription services that streams all of them, and adds up their monthly prices.
+Prices are each service's cheapest plan without ads today, from `config/subscription_prices.json` (or the built-in
+table), and where a title streams is where it streams now, from Seerr's watch providers (TMDB's) for the region:
+subscription ("flatrate") providers only, an add-on channel or ad tier counted as its service. Titles on no priced
+service, or with no TMDB ID, are left out (and counted in `uncovered`). Every name in it is the price table's text,
+so the page must show it as text, never as HTML.
 
 Of the kraken, serpent, whales, first to chart, wrecks and ghost ships there is one per title at most, in that
 order of priority; the twin's, the midnight watch's and the longest sitting's titles can also be one of theirs. The
