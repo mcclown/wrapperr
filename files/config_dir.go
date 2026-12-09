@@ -2,8 +2,9 @@ package files
 
 import "path/filepath"
 
-// UseConfigDir points the settings, admin settings, users and visit stats at another folder, for tests outside this
-// package (so they never touch config/). It returns a function that puts them back.
+// UseConfigDir points the settings, admin settings, users, visit stats, Plex metadata, watch providers and
+// subscription prices at another folder, for tests outside this package (so they never touch config/). It returns a
+// function that puts them back.
 func UseConfigDir(dir string) (restore func()) {
 	configMutex.Lock()
 	oldConfig, oldCache := config_path, configCache
@@ -19,7 +20,11 @@ func UseConfigDir(dir string) (restore func()) {
 	oldVisitsPath, oldVisits, oldKeep := visitsPath, visits, visitsKeep
 	visitsPath, visits, visitsKeep = filepath.Join(dir, "visits.json"), nil, false
 	visitsMu.Unlock()
+	oldMetadata, oldProviders, oldPrices := metadataPath, watchProvidersPath, subscriptionPricesPath
+	metadataPath, watchProvidersPath = filepath.Join(dir, "metadata.json"), filepath.Join(dir, "watch_providers.json")
+	subscriptionPricesPath = filepath.Join(dir, "subscription_prices.json")
 	return func() {
+		metadataPath, watchProvidersPath, subscriptionPricesPath = oldMetadata, oldProviders, oldPrices
 		configMutex.Lock()
 		config_path, configCache = oldConfig, oldCache
 		configMutex.Unlock()
