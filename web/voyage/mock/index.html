@@ -47,6 +47,10 @@ for (const f of FILES) {
   try { await import(`./${f}`); } catch (e) { continue; }
   groups.push([f, found]);
 }
+// The built scenes (scenes/*.js), which mock mode plays with their sample sightings
+for (const f of ["achievements.js"]) {
+  try { groups.push([`built: ${f}`, (await import(`../scenes/${f}`)).default]); } catch (e) { /* skipped */ }
+}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const link = id => `../?mock=${encodeURIComponent(id)}`;
 document.getElementById("files").innerHTML = groups.map(([f, ms]) => `<section class="card"><h2>${esc(f.replace(/^scenes-|\.js$/g, ""))} <small>${esc(f)}</small></h2>` +

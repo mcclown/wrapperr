@@ -30,6 +30,8 @@ type voyageSources struct {
 	metadata map[string]models.PlexMetadata
 	events   voyage.Events
 	inactive map[int]bool
+	rules    voyage.Rules
+	fleet    *voyage.Fleet // everyone's sightings, for the rarity counts and the narwhal
 }
 
 type builtVoyage struct {
@@ -40,21 +42,75 @@ type builtVoyage struct {
 // VoyageForUser is an account's voyage document, built from the play cache as it stands (callers refresh it first).
 // It returns voyage.ErrNoSessions for an account with nothing played in the period.
 func VoyageForUser(userID int, config models.WrapperrConfig) (voyage.Document, error) {
+	built, err := buildVoyage(userID, config)
+	if err != nil {
+		return voyage.Document{}, err
+	}
+	// Posters and backdrops download in the background; the queue skips those already cached
+	if config.WrapperrCustomize.EnablePosters {
+		refs := make([]files.PosterReference, 0, len(built.images))
+		for _, image := range built.images {
+			refs = append(refs, image.Ref())
+		}
+		files.EnqueuePosters(refs, config.TautulliConfig, config.WrapperrCustomize.PosterCacheMaxAgeDays)
+	}
+	return built.document, nil
+}
+
+// buildVoyage is an account's voyage and the images it points at, kept until anything it comes from changes.
+func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) {
 	// The events file is created first, so its stamp is in the fingerprint from the start
 	files.GetVoyageEvents(voyage.DefaultEvents)
 	voyages.Lock()
 	defer voyages.Unlock()
-	// Under the lock, so requests can't overwrite each other's newer state with an older fingerprint
+	sea, err := currentSea(config)
+	if err != nil {
+		return builtVoyage{}, err
+	}
+	return builtFrom(sea, userID, config)
+}
+
+// builtFrom is an account's voyage from the current sources, built if it isn't kept yet. The caller holds voyages'
+// lock.
+func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (builtVoyage, error) {
+	built, ok := voyages.built[userID]
+	if !ok {
+		document, images, err := voyage.Build(voyage.Input{
+			Analysis: sea.analysis,
+			UserID:   userID,
+			Metadata: func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
+				return TitleMetadata(sea.metadata, title)
+			},
+			Events:    sea.events,
+			Inactive:  sea.inactive,
+			Rules:     sea.rules,
+			Fleet:     sea.fleet,
+			Generated: time.Now(),
+			ImageBase: voyageImageBase(config),
+			Images:    config.WrapperrCustomize.EnablePosters,
+		})
+		if err != nil {
+			return builtVoyage{}, err
+		}
+		built = builtVoyage{document: document, images: images}
+		voyages.built[userID] = built
+	}
+	return built, nil
+}
+
+// currentSea is what voyages are built from, read again if anything it comes from has changed. The caller holds
+// voyages' lock, so requests can't overwrite each other's newer state with an older fingerprint.
+func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
 	fingerprint, users, err := voyageFingerprint(config)
 	if err != nil {
-		return voyage.Document{}, err
+		return nil, err
 	}
 	if voyages.sea == nil || voyages.fingerprint != fingerprint {
 		// Read after the fingerprint: a file changed in between is read as it is now, and seen as changed next time
 		events := voyageEvents()
 		a, err := LoadAnalysis()
 		if err != nil {
-			return voyage.Document{}, err
+			return nil, err
 		}
 		metadata, err := files.GetMetadata()
 		if err != nil {
@@ -67,39 +123,14 @@ func VoyageForUser(userID int, config models.WrapperrConfig) (voyage.Document, e
 				inactive[user.UserID] = true
 			}
 		}
-		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive}
+		rules := VoyageRules()
+		fleet := voyage.NewFleet(a, func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
+			return TitleMetadata(metadata, title)
+		}, inactive, rules)
+		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive, rules: rules, fleet: fleet}
 		voyages.fingerprint, voyages.built = fingerprint, map[int]builtVoyage{}
 	}
-	built, ok := voyages.built[userID]
-	if !ok {
-		sea := voyages.sea
-		document, images, err := voyage.Build(voyage.Input{
-			Analysis: sea.analysis,
-			UserID:   userID,
-			Metadata: func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
-				return TitleMetadata(sea.metadata, title)
-			},
-			Events:    sea.events,
-			Inactive:  sea.inactive,
-			Generated: time.Now(),
-			ImageBase: voyageImageBase(config),
-			Images:    config.WrapperrCustomize.EnablePosters,
-		})
-		if err != nil {
-			return voyage.Document{}, err
-		}
-		built = builtVoyage{document: document, images: images}
-		voyages.built[userID] = built
-	}
-	// Posters and backdrops download in the background; the queue skips those already cached
-	if config.WrapperrCustomize.EnablePosters {
-		refs := make([]files.PosterReference, 0, len(built.images))
-		for _, image := range built.images {
-			refs = append(refs, files.PosterReference{ServerHash: image.Server, RatingKey: image.RatingKey, ThumbPath: image.Path, Kind: image.Kind})
-		}
-		files.EnqueuePosters(refs, config.TautulliConfig, config.WrapperrCustomize.PosterCacheMaxAgeDays)
-	}
-	return built.document, nil
+	return voyages.sea, nil
 }
 
 // voyageEvents reads config/voyage_events.json (creating it from the built-in events), or the built-in events
@@ -116,6 +147,21 @@ func voyageEvents() voyage.Events {
 		events, _ = voyage.ParseEvents(voyage.DefaultEvents)
 	}
 	return events
+}
+
+// VoyageRules are the voyage's rules from config/voyage_rules.json, or the defaults when there is none (or it
+// can't be read).
+func VoyageRules() voyage.Rules {
+	raw, err := files.GetVoyageRules()
+	if err != nil {
+		log.Println("Failed to read the voyage rules, using the defaults. Error: " + err.Error())
+		return voyage.DefaultRules
+	}
+	rules, err := voyage.ParseRules(raw)
+	if err != nil {
+		log.Println("The voyage rules file is not valid JSON, using the defaults. Error: " + err.Error())
+	}
+	return rules
 }
 
 // voyageImageBase is the poster route, from the site root

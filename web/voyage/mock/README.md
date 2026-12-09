@@ -1,5 +1,17 @@
 # Voyage mockups
 
+A mock becomes a real sighting by moving into a scene module in `../scenes/` (as the midnight watch, the narwhal and
+the longest sitting have: `scenes/achievements.js`, with the shared helpers in `scenes/common.js`). A scene module
+default-exports its scenes, each a mock as below plus:
+
+- `kind`: the creature kind it draws; the page builds every sighting of that kind with it.
+- `sample`: the creature mock mode plays it with (`n`, `t`, `held` and the kind's own fields), so `?mock=<id>` still
+  works without real data.
+- card values as `(it, api) => string`, from the creature `it.c`; `api.doc` is the document, `api.fmtDate` and
+  `api.short` format a day. The emblem is HTML, so numbers only, never a name. The rarity line comes from `held`.
+
+Its rule goes in `modules/voyage` and its kind in `CONTRACT.md`.
+
 ```js
 /* ---- The contract --------------------------------------------------------------------------------------------
  * Each mock/scenes-*.js is an ES module the page imports in mock mode (?mock=<id>, or #mock-<id>). The page loads

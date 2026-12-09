@@ -25,6 +25,23 @@ and otherwise says only whether there is one (`has_voyage`). Either way only whi
 account is active. The link is opened as `?hash=<link>` and leads with whichever the front-page setting picks. Like
 the rest of the link, the document is a snapshot that expires after 7 days.
 
+### The static export
+
+`wrapperr voyage export --user <Plex username> --out <folder> [--music <audio file>]`, run from
+Wrapperr's folder, writes one account's voyage as a site that needs nothing else: the page with the document set
+on it as `window.VOYAGE`, three.js, the fonts, the models and the sound effects, and the posters and backdrops
+under `img/` (downloaded first if they aren't cached). A title whose image can't be had has none.
+
+- It uses the play cache as the server last brought it up to date: open the voyage or the statistics in Wrapperr
+  first for the latest plays. It only reads Wrapperr's files (apart from adding images to the poster cache), so it
+  can run while the server does, for example with `docker exec`. If the server happens to be saving the play cache
+  as it is read, the export fails and can simply be run again.
+- No music is included unless `--music` names an audio file of your own, which is copied in as `audio/music.<ext>`
+  (`window.VOYAGE_MUSIC`, empty without one).
+- The folder must be new or empty, and is emptied again if the export fails. Serve it over HTTP to open it:
+  browsers don't run its modules from `file://`.
+- The end screen has no link to the classic page, since there's no Wrapperr behind it.
+
 ## The document
 
 | Field | | |
@@ -40,6 +57,7 @@ the rest of the link, the document is a snapshot that expires after 7 days.
 | `voyages` | [Voyage] | one voyage, the account's |
 | `events` | [Event] | world events on the way, one a month at most |
 | `eggs` | [Egg] | dated easter eggs from day 0 on, including those after `lastDay` (the page shows those it reaches) |
+| `crews` | int | how many crews sailed this period (active accounts with a play), for the rarity line |
 
 **Title**: `name`, `year` (0 when unknown), `type` (`"movie"` or `"show"`), `poster` and `art` (paths under
 `imageBase`, or null). An image may not be downloaded yet when the document is first served, and then the page
@@ -65,11 +83,14 @@ should try it again. Only the titles with the most hours have `art`.
 
 **Creature**:
 - `kind`.
-- `t`: the title, or null for `line` and `winds`.
+- `t`: the title, or null for `line`, `winds` and `narwhal`.
 - `day`: the day it happened.
 - `at`: the day it sits on, when moved off `day` to keep clear of another sighting or an egg (absent otherwise).
 - `n`: as below.
-- `tier`: `"cine"` for a crew's-eye shot, `"loud"` for a highlighted card as it is sailed past.
+- `tier`: `"cine"` for a crew's-eye shot, `"loud"` for a highlighted card as it is sailed past, `"ambient"` for one
+  seen in passing (a plain card or none, no slowing).
+- `held`: on an achievement, how many crews on the server hold it, present only when few enough do (the rules'
+  `rare_line`) for its card to say so: "Only 5 of 45 crews". Counts only: the document never names who.
 
 | `kind` | stands for | `n` | also |
 |---|---|---|---|
@@ -82,10 +103,22 @@ should try it again. Only the titles with the most hours have `art`.
 | `twin` | the account whose watched titles overlap most (Jaccard, 5+ in common) | titles in common | `user`: its Plex username; `pct`: the overlap; `t`: the title they both watched most |
 | `wreck` | a show left part-way (4+ plays, under 80% of its episodes, none in the last 60 days) | plays | `of`: episodes in Plex |
 | `ghost` | a title nobody else on the server watched (an hour or more) | hours | |
+| `midnight` | the midnight watch: 30+ nights with a play finished (90% in) from 02:00 to before 05:00, local time | nights | `clock`: the latest finish, in minutes after midnight; `t`: its title; `day`: its night |
+| `sitting` | the longest sitting: watched plays back to back (5 minutes or less apart) adding up to 10+ hours | minutes of play | `t`: the title most of it went to; `day`: the day it began |
+| `narwhal` | holding the server's rarest achievement, when 3 or fewer crews hold it | crews holding it | `what`: that achievement's kind; `day`: the day of that achievement |
 
 Of the kraken, serpent, whales, first to chart, wrecks and ghost ships there is one per title at most, in that
-order of priority; the twin's title can also be one of theirs. The first wreck and the first ghost ship met are
-`cine`; the rest of those are `loud`.
+order of priority; the twin's, the midnight watch's and the longest sitting's titles can also be one of theirs. The
+first wreck and the first ghost ship met are `cine`; the rest of those are `loud`.
+
+Achievements (whose cards can carry `held`): `whale`, `chart`, `line`, `winds`, `midnight`, `sitting`, and the
+`narwhal` itself. The narwhal can stand for any of them but the line.
+
+A voyage has at most 12 crew's-eye shots: past that, its commonest `cine` sightings (by how many crews on the server
+found one of that kind) become `loud`, the narwhal and the rarest keeping theirs.
+
+The numbers above are the defaults. The admin can change them on the admin voyage page (`/admin/voyage`), which
+keeps them in `config/voyage_rules.json` (see The rules file below).
 
 **Event**: as in `config/voyage_events.json` (`date`, `kind`, `headline`, `blurb`, `pick`), plus `day`.
 Each month shows the event marked `"pick": true`, or failing that its first. Every field is the file's text as it
@@ -102,3 +135,24 @@ sounds and the optional music.
 
 `config/voyage_events.json` holds the world events and easter eggs. It is created from the built-in 2026 file
 (`modules/voyage/events_2026.json`) the first time a voyage is built, so it can be edited for another year.
+
+## The rules file
+
+`config/voyage_rules.json` holds the rules the admin changed on the admin voyage page; without it the defaults
+apply, and a rule missing from it or out of range takes its default. Saving it rebuilds the voyages.
+
+| Rule | Default | |
+|---|---|---|
+| `shots` | 12 | crew's-eye shots a voyage gets at most (1 to 40) |
+| `rare_line` | 10 | an achievement this many crews or fewer hold says so on its card (0 for never) |
+| `narwhal` | 3 | the narwhal comes when the rarest achievement is held by this many crews or fewer (0 for never) |
+| `midnight_nights` | 30 | the midnight watch's nights |
+| `midnight_from`, `midnight_to` | 2, 5 | the hours a finish counts in: from `midnight_from` up to before `midnight_to` |
+| `midnight_pct` | 90 | how far into the title a play must get to count as finished |
+| `sitting_hours` | 10 | the longest sitting's hours of play |
+| `sitting_gap` | 5 | the most minutes from one play stopping to the next starting, in a sitting |
+
+`POST /api/get/voyage-rules` (admin) answers with the rules, their defaults and the report the admin page shows: how
+many crews sailed, who found each kind of sighting (Plex usernames), what the narwhal stands for and each voyage's
+shots, from the play cache as it stands. `POST /api/set/voyage-rules` (admin) saves `{"rules": {...}}`, every rule
+given, and answers the same way.

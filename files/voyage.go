@@ -17,6 +17,8 @@ import (
 
 var voyageEventsPath, _ = filepath.Abs("./config/voyage_events.json")
 
+var voyageRulesPath, _ = filepath.Abs("./config/voyage_rules.json")
+
 var voyageMusicDir, _ = filepath.Abs("./config/voyage")
 
 // voyageMusicTypes are the audio files the voyage's music may be, as browsers play them
@@ -221,12 +223,50 @@ func GetVoyageEvents(seed []byte) ([]byte, error) {
 	return file, err
 }
 
+var voyageRulesMu sync.Mutex
+
+// GetVoyageRules reads config/voyage_rules.json, the voyage's adjustable rules; nil when there is none yet (the
+// rules are then the defaults).
+func GetVoyageRules() ([]byte, error) {
+	voyageRulesMu.Lock()
+	defer voyageRulesMu.Unlock()
+	file, err := os.ReadFile(voyageRulesPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return file, err
+}
+
+// SaveVoyageRules writes config/voyage_rules.json, through a temporary file so a reader never sees half of it.
+func SaveVoyageRules(raw []byte) error {
+	voyageRulesMu.Lock()
+	defer voyageRulesMu.Unlock()
+	temp, err := os.CreateTemp(filepath.Dir(voyageRulesPath), ".voyage_rules-*")
+	if err != nil {
+		return err
+	}
+	if _, err := temp.Write(raw); err != nil {
+		temp.Close()
+		os.Remove(temp.Name())
+		return err
+	}
+	if err := temp.Close(); err != nil {
+		os.Remove(temp.Name())
+		return err
+	}
+	if err := os.Rename(temp.Name(), voyageRulesPath); err != nil {
+		os.Remove(temp.Name())
+		return err
+	}
+	return nil
+}
+
 // VoyageFileStamps changes when the files a voyage is built from that are only written when they change do: the
-// Plex metadata, the events and the settings. The play cache is saved on every statistics request, so it is
-// compared by content (CacheDigest) instead.
+// Plex metadata, the events, the voyage's rules and the settings. The play cache is saved on every statistics
+// request, so it is compared by content (CacheDigest) instead.
 func VoyageFileStamps() string {
 	var parts []string
-	for _, path := range []string{metadataPath, voyageEventsPath, config_path} {
+	for _, path := range []string{metadataPath, voyageEventsPath, voyageRulesPath, config_path} {
 		info, err := os.Stat(path)
 		if err != nil {
 			parts = append(parts, "-")

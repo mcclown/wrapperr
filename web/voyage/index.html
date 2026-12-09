@@ -49,6 +49,7 @@ canvas#sea:active { cursor: grabbing; }
 .highlight .coin { display: none; position: absolute; top: -16px; right: -12px; width: 46px; height: 46px; transform: rotate(-12deg);
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5)); }
 .highlight.loud .coin, .highlight.feat .coin { display: block; }
+.highlight .rare { margin: 5px 0 0; font-size: 0.86rem; letter-spacing: 0.07em; font-variant: small-caps; color: #7a4b06; font-weight: bold; }  /* the rarity line */
 /* Wrecks and ghost ships: a brass rim that beckons a few times */
 .highlight.loud { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 3px var(--brass), 0 0 18px 4px rgba(242, 199, 107, 0.45); animation: beckon 1.4s ease-in-out 3; }
 /* The cinematic ones: gilded and glowing */
@@ -190,7 +191,7 @@ canvas#sea:active { cursor: grabbing; }
   <path d="M21.5 13h5v8.5H35v5h-8.5V35h-5v-8.5H13v-5h8.5z" fill="#c48d2c" stroke="#7d5112" stroke-width="0.8"/>
   <path d="M16 15l3 3M32 15l-3 3M16 33l3-3M32 33l-3-3" stroke="#8a5a14" stroke-width="1.2" stroke-linecap="round"/>
   <ellipse cx="17" cy="14" rx="5" ry="2.5" fill="#fff8dc" opacity="0.45" transform="rotate(-35 17 14)"/>
-</svg><img id="cap_img" alt=""><div class="emblem" id="cap_emblem" hidden></div><div class="text"><div class="kicker" id="cap_kicker"></div><h2 class="name" id="cap_name"></h2><p class="facts" id="cap_facts"></p></div></div>
+</svg><img id="cap_img" alt=""><div class="emblem" id="cap_emblem" hidden></div><div class="text"><div class="kicker" id="cap_kicker"></div><h2 class="name" id="cap_name"></h2><p class="facts" id="cap_facts"></p><p class="rare" id="cap_rare" hidden></p></div></div>
 <div class="news" id="event"><div class="kicker" id="event_kicker"></div><div class="head" id="event_head"></div><div class="blurb" id="event_blurb"></div></div>
 <div class="loading" id="loading"></div>
 
