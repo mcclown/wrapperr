@@ -205,6 +205,11 @@ function load_page(data){
         log_map_mark('compare');
     }
 
+    if(show_subscriptions()) {
+        load_subscriptions();
+        log_map_mark('subscriptions');
+    }
+
     // Load the outro
     load_outro();
     log_map_mark('outro');
@@ -1693,6 +1698,55 @@ function rank_change(last_rank, rank) {
 }
 
 // COMPARED WITH LAST YEAR
+// SUBSCRIPTIONS
+// The user's subscription figure: what the streaming services covering what they watched would have cost, month by
+// month. Names come from the admin's price table, so they go in as text.
+function show_subscriptions() {
+    return functions.get_subscriptions && results.subscriptions && results.subscriptions.total > 0;
+}
+
+function subscriptions_text(value) {
+    return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function load_subscriptions() {
+    var s = results.subscriptions;
+    var money = subscriptions_text(String(s.currency || '').slice(0, 5) + Number(s.total).toLocaleString('en-AU'));
+    var text = "";
+
+    text += "<div class='boks' data-color='orangeyellow' style='height: auto !important; width: 100%; padding-bottom: 25em; padding-top: 25em; height:10em; background-color: none;'>";
+        text += "<h1>" + ReplaceStandardStrings(functions.get_subscriptions_title) + "</h1>";
+        text += "<div class='boks3'>";
+            text += "<div class='boks2'>";
+                text += "<div class='status subscriptions-card'>";
+                    text += "<div class='stats'>";
+                        text += "<div class='subscriptions-total'>About <b>" + money + "</b></div>";
+                        text += "<div class='subscriptions-what'>is what the streaming subscriptions for everything you watched this year would have cost.</div>";
+                        if(s.services && s.services.length > 0) {
+                            text += "<div class='subscriptions-services'>";
+                            s.services.forEach(function(service) {
+                                var months = Math.max(0, Math.min(12, service.months));
+                                text += "<div class='subscriptions-service'>";
+                                    text += "<div class='subscriptions-name'>" + subscriptions_text(service.name) + "</div>";
+                                    text += "<div class='subscriptions-bar'><div style='width:" + Math.round(months / 12 * 100) + "%'></div></div>";
+                                    text += "<div class='subscriptions-months'>" + months + (months === 1 ? " month" : " months") + "</div>";
+                                text += "</div>";
+                            });
+                            text += "</div>";
+                        }
+                        if(s.uncovered > 0) {
+                            text += "<div class='subscriptions-note'>" + number_with_spaces(s.uncovered) + (s.uncovered === 1 ? " title wasn't" : " titles weren't") + " on any subscription service.</div>";
+                        }
+                        text += "<div class='subscriptions-note subscriptions-small'>Each month, the cheapest services streaming everything you played that month. Prices are today's cheapest ad-free plans" + (s.checked ? " (as of " + subscriptions_text(s.checked) + ")" : "") + ", and where titles stream now, not when you watched them.</div>";
+                    text += "</div>";
+                text += "</div>";
+            text += "</div>";
+        text += "</div>";
+    text += "</div>";
+
+    document.getElementById("search_results").innerHTML += text;
+}
+
 function show_year_compare() {
     return functions.get_year_compare && results.year_compare && !results.year_compare.error;
 }

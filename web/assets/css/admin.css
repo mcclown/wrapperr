@@ -609,3 +609,55 @@ a {
     min-height: 44px;
     line-height: 44px;
 }
+
+/* The subscriptions admin page */
+.subs-settings label,
+.subs-meta label {
+    display: inline-block;
+    margin: 0.3em 1em 0.3em 0;
+}
+
+.subs-region {
+    width: 4em !important;
+    display: inline-block;
+}
+
+.subs-warn {
+    color: var(--red);
+}
+
+.subs-th {
+    padding: 0.3em 0.5em;
+    white-space: nowrap;
+    text-align: left;
+}
+
+.visits-table td.subs-wrap {
+    white-space: normal;
+    min-width: 12em;
+}
+
+.subs-prices input {
+    min-width: 6em;
+    margin: 0;
+}
+
+.subs-prices .subs-monthly {
+    width: 7em;
+}
+
+.subs-small {
+    min-height: 44px;
+    margin-left: 0.5em;
+    cursor: pointer;
+}
+
+.subs-button {
+    width: auto !important;
+    margin: 0.5em 0;
+}
+
+.subs-sources {
+    width: 100%;
+    min-height: 6em;
+}

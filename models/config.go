@@ -29,6 +29,9 @@ type WrapperrConfig struct {
 	VoyageEnabled      bool              `json:"voyage_enabled"`
 	VoyageMusic        string            `json:"voyage_music"`      // an audio file in config/voyage/, or "" for none
 	VoyageFrontPage    string            `json:"voyage_front_page"` // the front page's first button: "voyage" (also when "") or "log"
+	// The subscription figures: Seerr's watch providers looked up for played titles, in the region's prices
+	SubscriptionsEnabled bool   `json:"subscriptions_enabled"`
+	SubscriptionsRegion  string `json:"subscriptions_region"` // an ISO 3166-1 country code; "" is AU
 }
 
 type SetWrapperrConfig struct {

@@ -915,6 +915,15 @@ function loadAdminPage() {
     html += '/><br>';
     html += '</div>';
 
+    html += '<div class="form-group">';
+    html += '<label for="get_subscriptions" title="Shows the user roughly what the streaming subscriptions covering what they watched would have cost. The figures are turned on, and their prices set, on the Subscriptions page of the admin settings.">Get the subscription figure:<br>';
+    html += '<input type="checkbox" class="form-control" id="get_subscriptions" ';
+    if(get_subscriptions) {
+        html += 'checked="' + get_subscriptions + '" ';
+    }
+    html += '/><br>';
+    html += '</div>';
+
     html += '<div class="form-group newline">';
     html += '</div>';
 
@@ -1029,6 +1038,11 @@ function loadAdminPage() {
             html += '<div class="form-group">';
             html += '<label for="get_year_compare_requests_line" title="The requests of a year. Use {requests} and {watched}.">Comparison, requests line:<br>';
             html += '<input type="text" class="form-control" id="get_year_compare_requests_line" value="' + get_year_compare_requests_line + '" autocomplete="off" placeholder="" required /><br>';
+            html += '</div>';
+
+            html += '<div class="form-group">';
+            html += '<label for="get_subscriptions_title" title="Title of the card with the subscription figure.">Subscription figure title:<br>';
+            html += '<input type="text" class="form-control" id="get_subscriptions_title" value="' + String(get_subscriptions_title).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" autocomplete="off" placeholder="" required /><br>';
             html += '</div>';
         
         html += '</div>';
@@ -1522,6 +1536,8 @@ function set_wrapperr_customization_call() {
     get_year_compare_none = document.getElementById('get_year_compare_none').value;
     get_year_compare_requests_title = document.getElementById('get_year_compare_requests_title').value;
     get_year_compare_requests_line = document.getElementById('get_year_compare_requests_line').value;
+    get_subscriptions = document.getElementById('get_subscriptions').checked;
+    get_subscriptions_title = document.getElementById('get_subscriptions_title').value;
     get_year_stats_duration_sum_title = document.getElementById('get_year_stats_duration_sum_title').value;
     clear_cache = document.getElementById('clear_cache').checked;
     clear_poster_cache = document.getElementById('clear_poster_cache').checked;
@@ -1684,6 +1700,8 @@ function set_wrapperr_customization_call() {
             "get_year_compare_none" : get_year_compare_none,
             "get_year_compare_requests_title" : get_year_compare_requests_title,
             "get_year_compare_requests_line" : get_year_compare_requests_line,
+            "get_subscriptions" : get_subscriptions,
+            "get_subscriptions_title" : get_subscriptions_title,
             "get_year_stats_duration_sum_title" : get_year_stats_duration_sum_title,
             "get_user_request_stats" : get_user_request_stats,
             "get_year_stats_requests" : get_year_stats_requests,

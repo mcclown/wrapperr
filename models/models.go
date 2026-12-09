@@ -118,6 +118,8 @@ type WrapperrCustomize struct {
 	GetYearCompareNone                          string `json:"get_year_compare_none"`
 	GetYearCompareRequestsTitle                 string `json:"get_year_compare_requests_title"`
 	GetYearCompareRequestsLine                  string `json:"get_year_compare_requests_line"`
+	GetSubscriptions                            bool   `json:"get_subscriptions"`
+	GetSubscriptionsTitle                       string `json:"get_subscriptions_title"`
 	GetYearStatsLeaderboardTitle                string `json:"get_year_stats_leaderboard_title"`
 	GetYearStatsPopular                         bool   `json:"get_year_stats_popular"`
 	GetYearStatsMoviesPopularTitle              string `json:"get_year_stats_movies_popular_title"`
@@ -330,6 +332,33 @@ type WrapperrStatisticsReply struct {
 		Message string `json:"message"`
 		Error   bool   `json:"error"`
 	} `json:"year_compare"`
+	// What the streaming subscriptions covering what the user watched would have cost; left out unless it is on
+	Subscriptions *WrapperrSubscriptions `json:"subscriptions,omitempty"`
+}
+
+// WrapperrSubscriptions is a user's subscription figure: for each month of the period, the cheapest subscription
+// services streaming everything they played that month, at today's prices and where titles stream today.
+type WrapperrSubscriptions struct {
+	Currency string `json:"currency"`
+	Total    int    `json:"total"` // whole units of the currency
+	// Each service and the months it would have taken, most months first
+	Services []WrapperrSubscriptionService `json:"services"`
+	Months   []WrapperrSubscriptionMonth   `json:"months"`
+	// Titles played on a priced service, and those on none (rent or buy only, not streaming, or unknown to TMDB)
+	Covered   int    `json:"covered"`
+	Uncovered int    `json:"uncovered"`
+	Checked   string `json:"checked"` // when the prices were looked up
+	Region    string `json:"region"`
+}
+
+type WrapperrSubscriptionService struct {
+	Name   string `json:"name"`
+	Months int    `json:"months"`
+}
+
+type WrapperrSubscriptionMonth struct {
+	Month    string   `json:"month"` // YYYY-MM
+	Services []string `json:"services"`
 }
 
 // This year and last year, for the user or for the whole server

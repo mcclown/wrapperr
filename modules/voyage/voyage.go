@@ -37,6 +37,7 @@ const (
 	TradeWinds        = 30 // dolphins: something watched every day for this many days running
 	ChartFollowers    = 2  // first to chart it: first on the server to watch a title added this year, and this many others followed
 	TwinMin           = 5  // a viewing twin has at least this many watched titles in common
+	PlunderBefore     = 8  // the plunder sits this many days before the voyage's last day
 )
 
 // Milestones are the hours a voyage can cross the line at: the biggest passed counts.
@@ -48,7 +49,7 @@ var cine = map[string]bool{"kraken": true, "serpent": true, "whale": true, "char
 
 // priority is the order sightings are placed in when they would clash
 var priority = []string{"kraken", "serpent", "whale", "chart", "flagship", "spoils", "treasure", "narwhal", "albatross", "oldsalt", "midnight", "sitting", "line", "winds", "twin",
-	"pearl", "supply", "wreck", "ghost", "sealed", "cargo"}
+	"pearl", "supply", "wreck", "ghost", "sealed", "cargo", "plunder"}
 
 // rank is a kind's place in priority
 func rank(kind string) int {
@@ -145,6 +146,98 @@ type Creature struct {
 	Hours  *float64 `json:"hours,omitempty"`
 	Landed *int     `json:"landed,omitempty"`
 	Days   []int    `json:"days,omitempty"`
+	// The plunder's: what the subscriptions covering the voyage's titles would have cost
+	Plunder *Plunder `json:"plunder,omitempty"`
+}
+
+// Plunder is what the streaming subscriptions covering what the account watched would have cost, month by month at
+// today's prices (see package subscriptions): the total in whole units of the currency, the services and the months
+// each would have taken (most first), and how many titles were on no subscription service.
+type Plunder struct {
+	Currency  string           `json:"currency"`
+	Total     int              `json:"total"`
+	Services  []PlunderService `json:"services"`
+	Uncovered int              `json:"uncovered"`
+}
+
+// WithPlunder is a voyage document with the year's plunder added (the document itself is left as it is). It is put
+// in after the voyage is built, as the figure changes more often than the voyage: PlunderBefore days before the last
+// day, or the nearest day clear of the other sightings and the easter eggs (later first, then earlier, two weeks
+// either way), so its card is read before the captain's log comes up.
+func WithPlunder(doc Document, plunder *Plunder) Document {
+	if plunder == nil || len(doc.Voyages) == 0 {
+		return doc
+	}
+	v := doc.Voyages[0]
+	want := max(doc.LastDay-PlunderBefore, 0)
+	clearOf := func(day int) bool {
+		for _, c := range v.Creatures {
+			at := c.Day
+			if c.At != nil {
+				at = *c.At
+			}
+			gap := clearDays[0]
+			if c.Tier == "cine" {
+				gap = clearDays[1]
+			}
+			if abs(day-at) < gap {
+				return false
+			}
+		}
+		for _, egg := range doc.Eggs {
+			if d, ok := egg["day"].(int); ok && d <= doc.LastDay && abs(day-d) < eggClear[false] {
+				return false
+			}
+		}
+		return true
+	}
+	at := want
+	for _, move := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14} {
+		if day := want + move; day >= 0 && day <= doc.LastDay && clearOf(day) {
+			at = day
+			break
+		}
+	}
+	c := Creature{Kind: "plunder", Day: want, N: float64(plunder.Total), Tier: "loud", Plunder: plunder}
+	if at != want {
+		c.At = &at
+	}
+	creatures := make([]Creature, 0, len(v.Creatures)+1)
+	placed := false
+	for _, o := range v.Creatures {
+		oat := o.Day
+		if o.At != nil {
+			oat = *o.At
+		}
+		if !placed && oat > at {
+			creatures, placed = append(creatures, c), true
+		}
+		creatures = append(creatures, o)
+	}
+	if !placed {
+		creatures = append(creatures, c)
+	}
+	v.Creatures = creatures
+	doc.Voyages = append([]Voyage{v}, doc.Voyages[1:]...)
+	return doc
+}
+
+// PlunderOf is a document's plunder, or nil without one.
+func PlunderOf(doc Document) *Plunder {
+	for _, v := range doc.Voyages {
+		for _, c := range v.Creatures {
+			if c.Kind == "plunder" && c.Plunder != nil {
+				return c.Plunder
+			}
+		}
+	}
+	return nil
+}
+
+// PlunderService is a service and the months it would have taken.
+type PlunderService struct {
+	Name   string `json:"name"`
+	Months int    `json:"months"`
 }
 
 // Dated is an event or an easter egg, as in the events file, with its day in the voyage.
