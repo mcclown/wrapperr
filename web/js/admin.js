@@ -545,6 +545,10 @@ function loadAdminPage() {
     html += `<button class="form-control btn" onclick="VoyagePageRedirect();" id="voyage_menu"><img src="${root}/assets/config.svg" class="btn_logo"><p2>Voyage rules and sightings</p2></button>`;
     html += `</div>`;
 
+    html += `<div class="form-group newline">`;
+    html += `<button class="form-control btn" onclick="VisitsPageRedirect();" id="visits_menu"><img src="${root}/assets/users.svg" class="btn_logo"><p2>Visits</p2></button>`;
+    html += `</div>`;
+
     document.getElementById("setup").innerHTML = html;
 
     if(timezone === '') {
