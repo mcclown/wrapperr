@@ -27,6 +27,8 @@ const (
 	Unknown Status = iota
 	// Known: looked up; its services may be none (rent or buy only, not streaming, or no TMDB ID)
 	Known
+	// Gone: can't be looked up (gone from Plex before its TMDB ID was read); left out of the figure altogether
+	Gone
 )
 
 // Lookup is a title's services (indices into the table's services) and whether they are known yet.
@@ -91,8 +93,11 @@ func Compute(plays []Play, lookup Lookup, table Table, zone *time.Location) Figu
 
 	services := map[int][]int{}
 	for title := range titles {
-		figure.Titles++
 		found, status := lookup(title)
+		if status == Gone {
+			continue
+		}
+		figure.Titles++
 		switch {
 		case status == Unknown:
 			figure.Unknown++

@@ -23,7 +23,8 @@ func VoyageToShare(userID int, config models.WrapperrConfig) (voyage.Document, [
 			for _, image := range built.images {
 				refs = append(refs, files.PosterReference{ServerHash: image.Server, RatingKey: image.RatingKey, ThumbPath: image.Path, Kind: image.Kind})
 			}
-			return built.document, refs, nil
+			// The year's plunder isn't kept with the built voyage (see buildVoyage): the one just served goes with it
+			return voyage.WithPlunder(built.document, voyage.PlunderOf(document)), refs, nil
 		} else if try == 1 {
 			log.Println("The voyages were rebuilt while one was being shared: it is shared without its images' sources.")
 			return document, nil, nil

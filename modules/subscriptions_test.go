@@ -169,6 +169,16 @@ func TestRefreshWatchProviders(t *testing.T) {
 	if fetched != 3 {
 		t.Errorf("the run after: fetched %d, want the 3 past the failed ones", fetched)
 	}
+
+	// A title found before that Seerr now fails for keeps what was found, and is asked again after providersRetry
+	found := files.WatchProviders{Checked: now().Add(-providersMaxAge).Unix(), Region: "AU", Found: true,
+		Providers: []files.WatchProvider{{ID: 8, Name: "Netflix"}}}
+	refreshWatchProviders([]providerWant{{"movie", 1}}, lookup, "AU", map[string]files.WatchProviders{"movie:1": found}, save, now)
+	kept := stored["movie:1"]
+	if kept.Failed || !kept.Found || len(kept.Providers) != 1 || providersStale(kept, true, "AU", now()) ||
+		!providersStale(kept, true, "AU", now().Add(providersRetry)) {
+		t.Errorf("a found title failing again: %+v", kept)
+	}
 }
 
 func TestSubscriptionStateFromPlays(t *testing.T) {
@@ -194,7 +204,7 @@ func TestSubscriptionStateFromPlays(t *testing.T) {
 		episode(1, 30, 32, at(2, 3)),        // and February
 		film(1, 12, at(2, 4)),               // no TMDB ID: on no service
 		film(1, 13, at(2, 5)),               // no metadata yet: not known
-		film(1, 16, at(2, 6)),               // gone from Plex before its GUIDs were read: on no service
+		film(1, 16, at(2, 6)),               // gone from Plex before its GUIDs were read: left out
 		film(1, 14, at(3, 1)),               // on a service with no price only
 		film(2, 11, at(3, 9)),               // someone else's
 		film(1, 15, int(end.Unix())+3600),   // after the period
@@ -235,13 +245,13 @@ func TestSubscriptionStateFromPlays(t *testing.T) {
 	if !reflect.DeepEqual(f.Months, wantMonths) {
 		t.Errorf("months: %+v", f.Months)
 	}
-	if f.Total != 38.98 || f.Titles != 6 || f.Covered != 2 || f.Uncovered != 3 || f.Unknown != 1 || !f.Ready {
+	if f.Total != 38.98 || f.Titles != 5 || f.Covered != 2 || f.Uncovered != 2 || f.Unknown != 1 || !f.Ready {
 		t.Errorf("figure: %+v", f)
 	}
 	if other := state.Figures[2]; other.Total != 20.99 || len(other.Months) != 1 || other.Months[0].Month != "2026-03" {
 		t.Errorf("the other account: %+v", other)
 	}
-	if state.Titles != 6 || state.LookedUp != 3 || state.NoTMDB != 2 || state.NoMetadata != 1 {
+	if state.Titles != 6 || state.LookedUp != 3 || state.NoTMDB != 1 || state.NoMetadata != 1 || state.Gone != 1 {
 		t.Errorf("progress: %+v", state)
 	}
 	wantUnpriced := []subscriptions.Unpriced{{Name: "HBO Max", IDs: []int{1899}, Titles: 1}}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"math"
+	"net/http"
 	"sort"
 	"strconv"
 	"strings"
@@ -47,28 +48,33 @@ func subscriptionsRegion(config models.WrapperrConfig) string {
 }
 
 // SubscriptionPrices are the price tables from config/subscription_prices.json, or the built-in ones when there is
-// none or it can't be read.
-func SubscriptionPrices() subscriptions.Prices {
+// none or it can't be read, with why it can't (or "").
+func SubscriptionPrices() (subscriptions.Prices, string) {
 	raw, err := files.GetSubscriptionPrices()
 	if err != nil {
 		log.Println("Failed to read the subscription prices, using the built-in ones. Error: " + err.Error())
-		return subscriptions.DefaultPrices()
+		return subscriptions.DefaultPrices(), "config/subscription_prices.json can't be read."
 	}
 	if raw == nil {
-		return subscriptions.DefaultPrices()
+		return subscriptions.DefaultPrices(), ""
 	}
 	prices, err := subscriptions.ParsePrices(raw)
 	if err != nil {
 		log.Println("The subscription prices file is not valid, using the built-in prices. Error: " + err.Error())
-		return subscriptions.DefaultPrices()
+		return subscriptions.DefaultPrices(), "config/subscription_prices.json isn't valid (" + err.Error() + "), so the built-in prices are used."
 	}
-	return prices
+	return prices, ""
 }
+
+// PricesError is a price table (or the prices file) the admin has to put right: its message is for them.
+type PricesError struct{ Message string }
+
+func (e *PricesError) Error() string { return e.Message }
 
 // SaveSubscriptionTable saves a region's price table into config/subscription_prices.json (keeping the others).
 func SaveSubscriptionTable(table subscriptions.Table) error {
 	if err := table.Validate(); err != nil {
-		return err
+		return &PricesError{err.Error()}
 	}
 	prices := subscriptions.Prices{}
 	if raw, err := files.GetSubscriptionPrices(); err != nil {
@@ -76,7 +82,7 @@ func SaveSubscriptionTable(table subscriptions.Table) error {
 	} else if raw != nil {
 		if prices, err = subscriptions.ParsePrices(raw); err != nil {
 			// Its other regions' tables would be lost: leave it to be put right by hand
-			return errors.New("config/subscription_prices.json isn't valid (" + err.Error() + "): put it right or delete it, then save again.")
+			return &PricesError{"config/subscription_prices.json isn't valid (" + err.Error() + "): put it right or delete it, then save again."}
 		}
 	}
 	raw, err := json.MarshalIndent(prices.With(table), "", "    ")
@@ -129,8 +135,9 @@ func seerrWatchProviders(seerr models.SeerrConfig, kind string, tmdbID int, regi
 	var status *seerrStatusError
 	if errors.As(err, &status) && status.notFound() {
 		return entry, nil // TMDB doesn't know it: on no service
-	} else if errors.As(err, &status) && status.seerr {
-		// Seerr's own error for this title: kept as failed, so it doesn't hold up the titles after it
+	} else if errors.As(err, &status) && status.seerr && status.code == http.StatusInternalServerError {
+		// Seerr's own error for this title (TMDB couldn't give it): kept as failed, so it doesn't hold up the titles
+		// after it. Other statuses (a bad key, throttling, Seerr down) are Seerr's, not the title's.
 		entry.Failed = true
 		return entry, err
 	} else if err != nil {
@@ -161,20 +168,23 @@ func titleWant(metadata map[string]models.PlexMetadata, title analysis.Title) (p
 		kind = "movie"
 	}
 	entry, _, ok := TitleMetadata(metadata, title)
-	switch {
-	case ok && entry.IDs:
-		return providerWant{kind, entry.TMDB}, true
-	case ok && entry.Missing:
-		return providerWant{kind, 0}, true
-	case ok:
+	if !ok || !entry.IDs {
 		return providerWant{}, false
 	}
+	return providerWant{kind, entry.TMDB}, true
+}
+
+// titleGone reports a title Plex no longer knows under any of its keys whose TMDB ID was never read: it can't be
+// looked up, so it is left out of the figure rather than holding it back. (Tautulli answers the same when Plex is
+// briefly out of reach, so it may come back; it is left out until then.)
+func titleGone(metadata map[string]models.PlexMetadata, title analysis.Title) bool {
 	for _, key := range title.Keys {
-		if e, found := metadata[files.MetadataKey(key.Server, key.RatingKey)]; found && e.Missing {
-			return providerWant{kind, 0}, true // a key Plex has never known
+		entry, found := metadata[files.MetadataKey(key.Server, key.RatingKey)]
+		if !found || !entry.Missing || entry.IDs {
+			return false
 		}
 	}
-	return providerWant{}, false
+	return len(title.Keys) > 0
 }
 
 // providerWants are the played titles to look up, each once, most played (by accounts) first.
@@ -231,7 +241,13 @@ func refreshWatchProviders(wants []providerWant, lookup func(providerWant, time.
 		fresh, err := lookup(want, now())
 		time.Sleep(providersPause)
 		if fresh.Failed {
-			batch[want.key()] = fresh // asked again after providersRetry, and passed over until then
+			// Asked again after providersRetry, and passed over until then. One looked up before keeps what was
+			// found, to be asked again as soon.
+			if ok && !entry.Failed && entry.Region == region {
+				entry.Checked = now().Add(providersRetry - providersMaxAge).Unix()
+				fresh = entry
+			}
+			batch[want.key()] = fresh
 		}
 		if err != nil {
 			if failures++; failures >= providersMaxFailures {
@@ -270,8 +286,8 @@ func RefreshWatchProvidersInBackground(config models.WrapperrConfig, force bool)
 	}
 	providersRefresh.Lock()
 	defer providersRefresh.Unlock()
-	if !force && !providersRefresh.running && time.Since(providersRefresh.started) < providersEvery {
-		return
+	if !force && time.Since(providersRefresh.started) < providersEvery {
+		return // a run started lately (or still going) will do
 	}
 	providersRefresh.pending = true
 	if providersRefresh.running {
@@ -290,6 +306,22 @@ func RefreshWatchProvidersInBackground(config models.WrapperrConfig, force bool)
 			providersRefresh.Unlock()
 			lookUpWatchProviders()
 		}
+	}()
+}
+
+// RefreshSubscriptionMetadataInBackground fetches the Plex metadata (with the TMDB IDs) the figures need, for titles
+// fetched before the IDs were kept, as the statistics do: for when the admin turns the figures on or opens their page.
+func RefreshSubscriptionMetadataInBackground(config models.WrapperrConfig) {
+	if !config.SubscriptionsEnabled || !config.UseCache {
+		return
+	}
+	go func() {
+		days, err := files.GetCache()
+		if err != nil {
+			log.Println("Failed to read the play cache for the Plex metadata. Error: " + err.Error())
+			return
+		}
+		RefreshMetadataInBackground(days, config.TautulliConfig)
 	}()
 }
 
@@ -344,8 +376,11 @@ type SubscriptionState struct {
 	Figures  map[int]subscriptions.Figure
 	Unpriced []subscriptions.Unpriced
 	// Played titles (the analysis' titles): all of them, those looked up in Seerr, those without a TMDB ID (on no
-	// service), and those with no Plex metadata yet (not known)
-	Titles, LookedUp, NoTMDB, NoMetadata int
+	// service), those with no Plex metadata yet (not known), and those gone from Plex before their TMDB ID was read
+	// (left out)
+	Titles, LookedUp, NoTMDB, NoMetadata, Gone int
+	// PricesProblem is why config/subscription_prices.json isn't used (the built-in prices are), or ""
+	PricesProblem string
 }
 
 // subscriptionMemo keeps the state until anything it comes from changes
@@ -406,9 +441,10 @@ func Subscriptions(config models.WrapperrConfig, a *analysis.Analysis) (*Subscri
 		return nil, errors.New("Failed to read the watch providers.")
 	}
 	region := subscriptionsRegion(config)
-	table, hasTable := SubscriptionPrices().For(region)
+	prices, problem := SubscriptionPrices()
+	table, hasTable := prices.For(region)
 	state := subscriptionState(*a, metadata, providers, table, region)
-	state.HasTable = hasTable
+	state.HasTable, state.PricesProblem = hasTable, problem
 	subscriptionMemo.fingerprint, subscriptionMemo.state = fingerprint, state
 	return state, nil
 }
@@ -434,6 +470,10 @@ func subscriptionState(a analysis.Analysis, metadata map[string]models.PlexMetad
 		state.Titles++
 		want, ok := titleWant(metadata, a.Titles[t])
 		switch {
+		case !ok && titleGone(metadata, a.Titles[t]):
+			state.Gone++
+			lookups[t] = known{nil, subscriptions.Gone}
+			continue
 		case !ok:
 			state.NoMetadata++
 			continue

@@ -107,6 +107,9 @@ function show_subs() {
     box.appendChild(settings);
 
     var notes = subs_el('ul', 'visits-totals');
+    if (subs.prices_problem) {
+        notes.appendChild(subs_el('li', 'subs-warn', subs.prices_problem));
+    }
     if (!subs.plex_auth) {
         notes.appendChild(subs_el('li', 'subs-warn', 'Plex Auth is off: users are only shown their figure when they sign in with Plex.'));
     }
@@ -124,7 +127,7 @@ function show_subs() {
     // How far the lookups have got
     var progress = 'Of ' + subs.titles + ' played titles, ' + subs.looked_up + ' have been looked up in Seerr';
     if (subs.looking_up) progress += ' (looking up more now, a few a second)';
-    progress += ', ' + subs.no_tmdb + ' have no TMDB ID in Plex (counted as on no service), and ' + subs.no_metadata + ' have no Plex metadata yet.';
+    progress += ', ' + subs.no_tmdb + ' have no TMDB ID in Plex (counted as on no service), ' + subs.no_metadata + ' have no Plex metadata yet, and ' + subs.gone + ' are gone from Plex (left out).';
     box.appendChild(subs_el('p', 'visits-note', progress));
 
     // The figures

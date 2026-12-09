@@ -3,6 +3,7 @@ package subscriptions
 import (
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Provider is a watch provider (TMDB's, as Seerr passes them on) a title streams on by subscription in a region.
@@ -32,12 +33,12 @@ func Parent(name string) (string, bool) {
 	return name, false
 }
 
-// normal is a service name to compare by: lower case letters and digits only, "+" read as "plus"
+// normal is a service name to compare by: lower-case letters and digits only (of any script), "+" read as "plus"
 func normal(name string) string {
 	name = strings.ReplaceAll(strings.ToLower(name), "+", "plus")
 	var b strings.Builder
 	for _, r := range name {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			b.WriteRune(r)
 		}
 	}

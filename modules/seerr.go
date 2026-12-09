@@ -85,7 +85,7 @@ func seerrGet(seerrConfig models.SeerrConfig, endpoint string, parameters url.Va
 		return nil, errors.New("Failed to read Seerr response.")
 	} else if res.StatusCode != 200 {
 		reply := &seerrStatusError{code: res.StatusCode, seerr: json.Valid(body)}
-		if reply.notFound() {
+		if reply.notFound() && (strings.HasPrefix(endpoint, "movie/") || strings.HasPrefix(endpoint, "tv/")) {
 			return nil, reply // a title TMDB doesn't know: expected, and not worth a log line each
 		}
 		// Do not reflect the upstream response body back to the caller

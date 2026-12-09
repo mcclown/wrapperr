@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"errors"
 	"log"
 	"math"
 	"net/http"
@@ -85,6 +86,8 @@ func subscriptionsReply(context *gin.Context, config models.WrapperrConfig, mess
 		"looked_up":        state.LookedUp,
 		"no_tmdb":          state.NoTMDB,
 		"no_metadata":      state.NoMetadata,
+		"gone":             state.Gone,
+		"prices_problem":   state.PricesProblem,
 		"looking_up":       modules.WatchProvidersRefreshing(),
 		"ready_share":      subscriptions.ReadyShare,
 		"default_currency": subscriptions.DefaultPrices().Tables[0].Currency,
@@ -102,6 +105,7 @@ func ApiGetSubscriptions(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "The subscription figures need the cache turned on."})
 		return
 	}
+	modules.RefreshSubscriptionMetadataInBackground(config)
 	modules.RefreshWatchProvidersInBackground(config, true)
 	subscriptionsReply(context, config, "Subscriptions retrieved.")
 }
@@ -138,7 +142,11 @@ func ApiSetSubscriptions(context *gin.Context) {
 			context.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		if err := modules.SaveSubscriptionTable(table); err != nil {
+		var problem *modules.PricesError
+		if err := modules.SaveSubscriptionTable(table); errors.As(err, &problem) {
+			context.JSON(http.StatusBadRequest, gin.H{"error": problem.Message})
+			return
+		} else if err != nil {
 			log.Println("Failed to save the subscription prices. Error: " + err.Error())
 			context.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to save the subscription prices."})
 			return
@@ -153,6 +161,7 @@ func ApiSetSubscriptions(context *gin.Context) {
 		}
 	}
 	log.Println("Subscription settings changed." + utilities.GetOriginIPString(context))
+	modules.RefreshSubscriptionMetadataInBackground(config)
 	modules.RefreshWatchProvidersInBackground(config, true)
 	subscriptionsReply(context, config, "Subscription settings saved.")
 }

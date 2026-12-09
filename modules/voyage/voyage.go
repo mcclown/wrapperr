@@ -222,6 +222,18 @@ func WithPlunder(doc Document, plunder *Plunder) Document {
 	return doc
 }
 
+// PlunderOf is a document's plunder, or nil without one.
+func PlunderOf(doc Document) *Plunder {
+	for _, v := range doc.Voyages {
+		for _, c := range v.Creatures {
+			if c.Kind == "plunder" && c.Plunder != nil {
+				return c.Plunder
+			}
+		}
+	}
+	return nil
+}
+
 // PlunderService is a service and the months it would have taken.
 type PlunderService struct {
 	Name   string `json:"name"`
