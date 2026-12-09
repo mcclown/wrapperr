@@ -30,6 +30,7 @@ type voyageSources struct {
 	metadata map[string]models.PlexMetadata
 	events   voyage.Events
 	inactive map[int]bool
+	requests []voyage.Request // everyone's Seerr requests (nil without Seerr)
 	rules    voyage.Rules
 	fleet    *voyage.Fleet // everyone's sightings, for the rarity counts and the narwhal
 }
@@ -61,9 +62,10 @@ func VoyageForUser(userID int, config models.WrapperrConfig) (voyage.Document, e
 func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) {
 	// The events file is created first, so its stamp is in the fingerprint from the start
 	files.GetVoyageEvents(voyage.DefaultEvents)
+	voyageSeerrRequests(config) // before the lock: the only wait on Seerr is its very first fetch
 	voyages.Lock()
 	defer voyages.Unlock()
-	sea, err := currentSea(config)
+	sea, err := currentSea(config, voyageSeerrCopy(config)) // the newest copy, read under the lock
 	if err != nil {
 		return builtVoyage{}, err
 	}
@@ -85,6 +87,7 @@ func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (bu
 			Inactive:  sea.inactive,
 			Rules:     sea.rules,
 			Fleet:     sea.fleet,
+			Requests:  sea.requests,
 			Generated: time.Now(),
 			ImageBase: voyageImageBase(config),
 			Images:    config.WrapperrCustomize.EnablePosters,
@@ -100,8 +103,8 @@ func builtFrom(sea *voyageSources, userID int, config models.WrapperrConfig) (bu
 
 // currentSea is what voyages are built from, read again if anything it comes from has changed. The caller holds
 // voyages' lock, so requests can't overwrite each other's newer state with an older fingerprint.
-func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
-	fingerprint, users, err := voyageFingerprint(config)
+func currentSea(config models.WrapperrConfig, seerr []models.SeerrRequest) (*voyageSources, error) {
+	fingerprint, users, err := voyageFingerprint(config, seerr)
 	if err != nil {
 		return nil, err
 	}
@@ -124,10 +127,11 @@ func currentSea(config models.WrapperrConfig) (*voyageSources, error) {
 			}
 		}
 		rules := VoyageRules()
+		requests := voyageRequests(seerr, users, a)
 		fleet := voyage.NewFleet(a, func(title analysis.Title) (models.PlexMetadata, analysis.Key, bool) {
 			return TitleMetadata(metadata, title)
-		}, inactive, rules)
-		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive, rules: rules, fleet: fleet}
+		}, inactive, rules, requests)
+		voyages.sea = &voyageSources{analysis: a, metadata: metadata, events: events, inactive: inactive, requests: requests, rules: rules, fleet: fleet}
 		voyages.fingerprint, voyages.built = fingerprint, map[int]builtVoyage{}
 	}
 	return voyages.sea, nil
@@ -176,7 +180,7 @@ func voyageImageBase(config models.WrapperrConfig) string {
 // voyageFingerprint changes whenever anything voyages are built from does: the play cache's contents, the Plex
 // metadata, the events, the settings, each account's time zone and whether it is ignored or active, and for a
 // dynamic period, the day in Wrapperr's time zone. It also returns the users it read.
-func voyageFingerprint(config models.WrapperrConfig) (string, []models.WrapperrUser, error) {
+func voyageFingerprint(config models.WrapperrConfig, seerr []models.SeerrRequest) (string, []models.WrapperrUser, error) {
 	digest, err := files.CacheDigest()
 	if err != nil {
 		return "", nil, errors.New("Failed to read the play cache.")
@@ -198,6 +202,6 @@ func voyageFingerprint(config models.WrapperrConfig) (string, []models.WrapperrU
 		}
 		day = time.Now().In(zone).Format("2006-01-02")
 	}
-	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day,
+	return strings.Join([]string{digest, files.VoyageFileStamps(), strings.Join(people, ","), day, seerrDigest(seerr),
 		voyageImageBase(config), strconv.FormatBool(config.WrapperrCustomize.EnablePosters)}, "|"), users, nil
 }

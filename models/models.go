@@ -111,6 +111,27 @@ type WrapperrCustomize struct {
 	GetYearStatsShowsDurationTitle              string `json:"get_year_stats_shows_duration_title"`
 	GetYearStatsMusicDurationTitle              string `json:"get_year_stats_music_duration_title"`
 	GetYearStatsDurationSumTitle                string `json:"get_year_stats_duration_sum_title"`
+	GetUserRequestStats                         bool   `json:"get_user_request_stats"`
+	GetUserRequestStatsTitle                    string `json:"get_user_request_stats_title"`
+	GetUserRequestStatsSubtitle                 string `json:"get_user_request_stats_subtitle"`
+	GetUserRequestStatsSubtitleOne              string `json:"get_user_request_stats_subtitle_one"`
+	GetUserRequestStatsSubtitleNone             string `json:"get_user_request_stats_subtitle_none"`
+	GetUserRequestStatsTimelineTitle            string `json:"get_user_request_stats_timeline_title"`
+	GetYearStatsRequests                        bool   `json:"get_year_stats_requests"`
+	GetYearStatsRequestsTitle                   string `json:"get_year_stats_requests_title"`
+	GetYearStatsRequestsHeroes                  string `json:"get_year_stats_requests_heroes"`
+	GetYearStatsRequestsTotalTitle              string `json:"get_year_stats_requests_total_title"`
+	GetYearStatsRequestsTimelineTitle           string `json:"get_year_stats_requests_timeline_title"`
+	GetUserRequestStatsFollowers                bool   `json:"get_user_request_stats_followers"`
+	GetYearStatsRequestsTrendsetters            bool   `json:"get_year_stats_requests_trendsetters"`
+	GetUserRequestStatsReachTitle               string `json:"get_user_request_stats_reach_title"`
+	GetUserRequestStatsReachTitleNone           string `json:"get_user_request_stats_reach_title_none"`
+	GetUserRequestStatsFollowersTitle           string `json:"get_user_request_stats_followers_title"`
+	GetYearStatsRequestsTrendsettersTitle       string `json:"get_year_stats_requests_trendsetters_title"`
+	GetUserRequestStatsFollowing                bool   `json:"get_user_request_stats_following"`
+	GetUserRequestStatsFollowingTitle           string `json:"get_user_request_stats_following_title"`
+	StatsOrderRequestsByTitles                  bool   `json:"stats_order_requests_by_titles"`
+	StatsOrderRequestsByPercent                 bool   `json:"stats_order_requests_by_percent"`
 	WrapperrAnd                                 string `json:"wrapperr_and"`
 	WrapperrPlay                                string `json:"wrapperr_play"`
 	WrapperrPlayPlural                          string `json:"wrapperr_play_plural"`
@@ -124,6 +145,17 @@ type WrapperrCustomize struct {
 	WrapperrSecondPlural                        string `json:"wrapperr_second_plural"`
 	WrapperrSortPlays                           string `json:"wrapperr_sort_plays"`
 	WrapperrSortDuration                        string `json:"wrapperr_sort_duration"`
+	WrapperrSortTitles                          string `json:"wrapperr_sort_titles"`
+	WrapperrSortPercent                         string `json:"wrapperr_sort_percent"`
+	WrapperrSortViewers                         string `json:"wrapperr_sort_viewers"`
+	WrapperrViewer                              string `json:"wrapperr_viewer"`
+	WrapperrViewerPlural                        string `json:"wrapperr_viewer_plural"`
+	WrapperrRequestTopHit                       string `json:"wrapperr_request_top_hit"`
+	WrapperrRequestTopWatched                   string `json:"wrapperr_request_top_watched"`
+	WrapperrRequestTrendLine                    string `json:"wrapperr_request_trend_line"`
+	WrapperrRequestReachLine                    string `json:"wrapperr_request_reach_line"`
+	WrapperrRequestFollowingLine                string `json:"wrapperr_request_following_line"`
+	WrapperrRequestFollowersLine                string `json:"wrapperr_request_followers_line"`
 }
 
 type MovieBirthDecadeResult struct {
@@ -255,6 +287,7 @@ type WrapperrStatisticsReply struct {
 			Message string `json:"message"`
 			Error   bool   `json:"error"`
 		} `json:"year_users"`
+		YearRequests WrapperrYearRequests `json:"year_requests"`
 	} `json:"year_stats"`
 }
 
@@ -360,6 +393,7 @@ type WrapperrStatisticsUser struct {
 		Message string `json:"message"`
 		Error   bool   `json:"error"`
 	} `json:"user_music"`
+	UserRequests WrapperrUserRequests `json:"user_requests"`
 }
 
 type WrapperrShowBuddy struct {
