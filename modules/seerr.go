@@ -84,13 +84,31 @@ func seerrGet(seerrConfig models.SeerrConfig, endpoint string, parameters url.Va
 		log.Println("Failed to read Seerr server response. Error: " + err.Error())
 		return nil, errors.New("Failed to read Seerr response.")
 	} else if res.StatusCode != 200 {
+		reply := &seerrStatusError{code: res.StatusCode, seerr: json.Valid(body)}
+		if reply.notFound() && (strings.HasPrefix(endpoint, "movie/") || strings.HasPrefix(endpoint, "tv/")) {
+			return nil, reply // a title TMDB doesn't know: expected, and not worth a log line each
+		}
 		// Do not reflect the upstream response body back to the caller
 		log.Println("Seerr server responded with status code: " + strconv.Itoa(res.StatusCode))
-		return nil, errors.New("Seerr server responded with status code " + strconv.Itoa(res.StatusCode) + ".")
+		return nil, reply
 	}
 
 	return body, nil
 }
+
+// seerrStatusError is Seerr answering with a status other than 200. seerr says the body was JSON, as Seerr's own
+// errors are; a proxy in front of it (or a wrong base path) answers with a page instead.
+type seerrStatusError struct {
+	code  int
+	seerr bool
+}
+
+func (e *seerrStatusError) Error() string {
+	return "Seerr server responded with status code " + strconv.Itoa(e.code) + "."
+}
+
+// notFound is Seerr's own 404: for a title, that TMDB has no such ID
+func (e *seerrStatusError) notFound() bool { return e.code == http.StatusNotFound && e.seerr }
 
 // Verifies that Seerr can be reached and that the API key is accepted.
 func SeerrTestConnection(seerrConfig models.SeerrConfig) (bool, error) {

@@ -1,0 +1,41 @@
+{
+    "tables": [
+        {
+            "region": "AU",
+            "currency": "$",
+            "checked": "2026-12-09",
+            "note": "Each service's cheapest plan without ads, per month in AUD, from the sources below as they stood on 2026-12-09. Providers are TMDB watch provider IDs (as Seerr reports them for AU); add-on channels and ad tiers of a service are listed under it.",
+            "sources": [
+                "https://sobinge.com.au/streaming-prices-australia-november-2026-30981 (updated 2026-11-22): Netflix, Disney+, Binge, Paramount+, Apple TV, HBO Max",
+                "https://www.finder.com.au/streaming: Foxtel Now, Disney+, Binge",
+                "https://www.tomsguide.com/au/reference/stan-price-australia and https://www.comparetv.com.au/streaming-tv-guide/stan/price/: Stan",
+                "https://www.comparetv.com.au/streaming-tv-guide/prime-video/channels/ (November 2026): Prime Video",
+                "https://www.tomsguide.com/reference/britbox-price-australia: BritBox",
+                "https://www.comparetv.com.au/streaming-tv-guide/docplay/price/ (November 2026): DocPlay",
+                "https://www.whistleout.com.au/PayTV/Guides/hayu-everything-you-need-to-know: Hayu",
+                "https://www.whistleout.com.au/PayTV/Guides/mubi-australia-everything-you-need-to-know: MUBI",
+                "https://www.flicks.com.au/features/your-ultimate-guide-to-every-australian-streaming-platform/: Shudder, Crunchyroll, AMC+, Acorn TV"
+            ],
+            "services": [
+                {"name": "Netflix", "plan": "Standard", "monthly": 20.99, "providers": [8, 175, 1796]},
+                {"name": "Stan", "plan": "Standard", "monthly": 17.99, "providers": [21]},
+                {"name": "Disney+", "plan": "Standard", "monthly": 17.99, "providers": [337]},
+                {"name": "Binge", "plan": "Standard", "monthly": 19.00, "providers": [385, 2804]},
+                {"name": "Foxtel Now", "plan": "Starter", "monthly": 35.00, "providers": [134]},
+                {"name": "Prime Video", "plan": "Prime with the ad-free option", "monthly": 15.98, "providers": [119, 2100]},
+                {"name": "Paramount+", "plan": "Standard", "monthly": 12.99, "providers": [531, 582, 1853, 2303, 2304]},
+                {"name": "Apple TV", "plan": "Monthly", "monthly": 15.99, "providers": [350, 2243]},
+                {"name": "HBO Max", "plan": "Standard", "monthly": 15.99, "providers": [1899, 1825]},
+                {"name": "Hayu", "plan": "Monthly", "monthly": 8.99, "providers": [223, 296]},
+                {"name": "BritBox", "plan": "Monthly", "monthly": 13.99, "providers": [151, 197, 1852]},
+                {"name": "Shudder", "plan": "Monthly", "monthly": 6.99, "providers": [99, 204, 2049]},
+                {"name": "Crunchyroll", "plan": "Fan", "monthly": 11.99, "providers": [283, 1968]},
+                {"name": "AMC+", "plan": "Monthly", "monthly": 8.99, "providers": [526, 528, 1854]},
+                {"name": "Acorn TV", "plan": "Monthly", "monthly": 6.99, "providers": [87, 196, 2034]},
+                {"name": "MUBI", "plan": "Monthly", "monthly": 14.99, "providers": [11, 201]},
+                {"name": "DocPlay", "plan": "Monthly", "monthly": 9.99, "providers": [357, 2168]}
+            ],
+            "free": [2, 10, 73, 82, 132, 135, 192, 212, 246, 378, 538, 2285, 2784]
+        }
+    ]
+}

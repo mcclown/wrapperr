@@ -14,6 +14,7 @@ import (
 	"github.com/aunefyren/wrapperr/files"
 	"github.com/aunefyren/wrapperr/middlewares"
 	"github.com/aunefyren/wrapperr/models"
+	"github.com/aunefyren/wrapperr/modules"
 	"github.com/aunefyren/wrapperr/routes"
 	"github.com/aunefyren/wrapperr/utilities"
 
@@ -145,6 +146,9 @@ func main() {
 	}
 	files.LoadVisits(visitsFrom, config.PlexAuth)
 
+	// Subscription figures: look up where played titles stream that haven't been yet (when they are on)
+	modules.RefreshWatchProvidersInBackground(config, true)
+
 	// Initialize Router
 	router := initRouter(config)
 
@@ -261,6 +265,8 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 			admin.POST("/get/voyage-rules", routes.ApiGetVoyageRules)
 			admin.POST("/set/voyage-rules", routes.ApiSetVoyageRules)
 			admin.POST("/get/visits", routes.ApiGetVisits)
+			admin.POST("/get/subscriptions", routes.ApiGetSubscriptions)
+			admin.POST("/set/subscriptions", routes.ApiSetSubscriptions)
 			admin.POST("/get/users/:userId/ignore", routes.ApiIgnoreUser)
 			admin.POST("/set/users/:userId/timezone", routes.ApiSetUserTimezone)
 			admin.POST("/lookup/users/timezones", routes.ApiLookupUserTimezones)
@@ -363,6 +369,11 @@ func initRouter(config models.WrapperrConfig) *gin.Engine {
 		// Who has visited, and what they opened
 		adminPages.GET(root+"/admin/visits", func(c *gin.Context) {
 			c.HTML(http.StatusOK, "visits.html", nil)
+		})
+
+		// What each account's streaming subscriptions would have cost, and the prices
+		adminPages.GET(root+"/admin/subscriptions", func(c *gin.Context) {
+			c.HTML(http.StatusOK, "subscriptions.html", nil)
 		})
 	}
 

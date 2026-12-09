@@ -14,6 +14,10 @@ type PlexMetadata struct {
 	Genres         []string `json:"genres"`
 	Thumb          string   `json:"thumb"` // the poster's Plex path
 	Art            string   `json:"art"`   // the backdrop's Plex path
+	// TMDB is the title's TMDB ID from its Plex GUIDs (a show's own, not an episode's), or 0 without one. IDs says
+	// the GUIDs were read, which entries fetched before they were aren't.
+	TMDB int  `json:"tmdb,omitempty"`
+	IDs  bool `json:"ids,omitempty"`
 	// Checked is when it was last fetched, Unix seconds. Missing means Plex didn't know the key then; what was known
 	// before is kept, since Tautulli gives the same reply when Plex is briefly out of reach.
 	Checked int64 `json:"checked"`

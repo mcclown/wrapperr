@@ -1113,6 +1113,10 @@ func VerifyNonEmptyCustomValues(config models.WrapperrConfig, config_default mod
 		config.WrapperrCustomize.GetYearCompareRequestsLine = config_default.WrapperrCustomize.GetYearCompareRequestsLine
 	}
 
+	if config.WrapperrCustomize.GetSubscriptionsTitle == "" {
+		config.WrapperrCustomize.GetSubscriptionsTitle = config_default.WrapperrCustomize.GetSubscriptionsTitle
+	}
+
 	if config.WrapperrCustomize.GetYearStatsLeaderboardTitle == "" {
 		config.WrapperrCustomize.GetYearStatsLeaderboardTitle = config_default.WrapperrCustomize.GetYearStatsLeaderboardTitle
 	}

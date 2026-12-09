@@ -64,12 +64,20 @@ func buildVoyage(userID int, config models.WrapperrConfig) (builtVoyage, error) 
 	files.GetVoyageEvents(voyage.DefaultEvents)
 	voyageSeerrRequests(config) // before the lock: the only wait on Seerr is its very first fetch
 	voyages.Lock()
-	defer voyages.Unlock()
 	sea, err := currentSea(config, voyageSeerrCopy(config)) // the newest copy, read under the lock
+	if err != nil {
+		voyages.Unlock()
+		return builtVoyage{}, err
+	}
+	built, err := builtFrom(sea, userID, config)
+	voyages.Unlock()
 	if err != nil {
 		return builtVoyage{}, err
 	}
-	return builtFrom(sea, userID, config)
+	// The year's plunder goes in as the voyage is served, outside the lock: its figure changes as titles are looked
+	// up, more often than the voyage itself (the sea is never changed once made, so it can be read here)
+	built.document = voyage.WithPlunder(built.document, voyagePlunder(userID, config, &sea.analysis))
+	return built, nil
 }
 
 // builtFrom is an account's voyage from the current sources, built if it isn't kept yet. The caller holds voyages'

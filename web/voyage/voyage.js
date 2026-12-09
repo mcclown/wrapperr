@@ -6,6 +6,7 @@ import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
 import ACHIEVEMENTS from "./scenes/achievements.js";
 import META from "./scenes/meta.js";
 import REQUESTS from "./scenes/requests.js";
+import PLUNDER, { plunderServices, plunderTotal } from "./scenes/plunder.js";
 
 const $ = id => document.getElementById(id);
 
@@ -81,7 +82,7 @@ const MOCK = (() => {
 })();
 const MOCKS = new Map(), MOCK_FILES = ["scenes-example.js", "scenes-end.js"];
 // The scenes of the sightings built as scene modules (scenes/*.js), by kind; mock mode plays each with its sample
-const BUILT = [...ACHIEVEMENTS, ...META, ...REQUESTS], SCENES = new Map(BUILT.filter(s => !s.mockOnly).map(s => [s.kind, s]));
+const BUILT = [...ACHIEVEMENTS, ...META, ...REQUESTS, ...PLUNDER], SCENES = new Map(BUILT.filter(s => !s.mockOnly).map(s => [s.kind, s]));
 let mockLoad = null;
 if (MOCK.id) {
   window.registerMock = m => { MOCKS.set(m.id, m); };
@@ -3103,6 +3104,7 @@ function showLog() {
   const wk = v.weeks.map((w, i) => [w[0], i]).sort((a, b) => b[0] - a[0])[0];
   const shows = v.marks.filter(m => D.titles[m.t].type !== "movie"), film = v.marks.find(m => D.titles[m.t].type === "movie");
   const binge = [...shows].sort((a, b) => b.bestDay - a.bestDay)[0], twin = v.creatures.find(c => c.kind === "twin");
+  const plunder = v.creatures.find(c => c.kind === "plunder")?.plunder;
   const rows = [
     ["Hours at sea", `${Math.round(v.hours).toLocaleString("en-AU")} hours over ${plural(v.days, "day")}`],
     shows[0] && ["Flagship show", `${name(shows[0])}, ${shows[0].hours.toLocaleString("en-AU")} h`],
@@ -3111,7 +3113,8 @@ function showLog() {
     binge && ["Longest binge", `${binge.bestDay} episodes of ${name(binge)} on ${short(binge.bestAt)}`],
     ["Ports of call", `${plural(v.marks.length, "title")} along the route`],
     twin && ["Viewing twin", `${twin.user}, ${plural(twin.n, "title")} in common`],
-    v.creatures.length && ["Sightings", sightingsText(v.creatures)],
+    sightingsText(v.creatures) && ["Sightings", sightingsText(v.creatures)],
+    plunder && ["Plunder", `${plunderTotal(plunder)} in subscriptions` + (plunderServices(plunder) ? `: ${plunderServices(plunder)}` : "")],
   ].filter(Boolean);
   const em = mockOn?.m.endScreen?.(mockApi, rows), out = em?.rows ?? rows;  // mock mode: the end screen's own title and rows
   $("end_title").textContent = em?.title ?? `${v.label}'s 2026`;

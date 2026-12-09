@@ -30,7 +30,8 @@ var log_map_stops = {
     music: { label: 'Shanty Sound', island: 'hut', s2: 'turtle', s3: 'gulls', d4: 'whale', d5: 'clam', near: 'albatross' },
     requests: { label: 'Request Reef', island: 'rocks', s2: 'clam', s3: 'whale', d4: 'anchor', d5: 'gulls', near: 'kraken' },
     users: { label: 'Crew’s Cove', island: 'volcano', s2: 'anchor', s3: 'tentacle', d4: 'wreck', d5: 'dolphins', near: 'coils' },
-    compare: { label: 'Old Year’s Light', island: 'lighthouse', s2: 'wreck', s3: 'dolphins', d4: 'gulls', d5: 'rocks', near: 'ship' }
+    compare: { label: 'Old Year’s Light', island: 'lighthouse', s2: 'wreck', s3: 'dolphins', d4: 'gulls', d5: 'rocks', near: 'ship' },
+    subscriptions: { label: 'Treasure Cove', island: 'atoll', s2: 'anchor', s3: 'clam', d4: 'bottle', d5: 'gulls', near: 'albatross' }
 };
 
 // The chart at two widths: three trail shapes, each with where its sketches sit (the later legs use them mirrored)
