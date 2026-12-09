@@ -58,7 +58,7 @@ func subscriptionsReply(context *gin.Context, config models.WrapperrConfig, mess
 		if name == "" {
 			name = "Plex user " + strconv.Itoa(id)
 		}
-		shown := state.HasTable && modules.Shown(figure)
+		shown := modules.SubscriptionsShown(config) && state.HasTable && modules.Shown(figure)
 		rows = append(rows, subscriptionRow{UserID: id, Username: name, Total: figure.Total, Shown: shown, Services: figure.Services,
 			Months: figure.Months, Titles: figure.Titles, Covered: figure.Covered, Uncovered: figure.Uncovered, Unknown: figure.Unknown})
 		total += figure.Total
@@ -73,6 +73,7 @@ func subscriptionsReply(context *gin.Context, config models.WrapperrConfig, mess
 		"enabled":          config.SubscriptionsEnabled,
 		"region":           state.Region,
 		"seerr_enabled":    config.SeerrConfig.SeerrEnabled,
+		"plex_auth":        config.PlexAuth,
 		"log_card":         config.WrapperrCustomize.GetSubscriptions,
 		"voyage_enabled":   config.VoyageEnabled,
 		"table":            state.Table,
@@ -101,7 +102,7 @@ func ApiGetSubscriptions(context *gin.Context) {
 		context.JSON(http.StatusBadRequest, gin.H{"error": "The subscription figures need the cache turned on."})
 		return
 	}
-	modules.RefreshWatchProvidersInBackground(config)
+	modules.RefreshWatchProvidersInBackground(config, true)
 	subscriptionsReply(context, config, "Subscriptions retrieved.")
 }
 
@@ -152,6 +153,6 @@ func ApiSetSubscriptions(context *gin.Context) {
 		}
 	}
 	log.Println("Subscription settings changed." + utilities.GetOriginIPString(context))
-	modules.RefreshWatchProvidersInBackground(config)
+	modules.RefreshWatchProvidersInBackground(config, true)
 	subscriptionsReply(context, config, "Subscription settings saved.")
 }

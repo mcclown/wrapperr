@@ -31,6 +31,10 @@ const (
 	providersSaveEvery = 30 * time.Second
 	// providersMaxFailures: the lookups stop until the next refresh after this many failed calls in a row
 	providersMaxFailures = 3
+	// providersRetry: a title Seerr answered with an error for is asked again after this
+	providersRetry = 24 * time.Hour
+	// providersEvery: a lookup run is started at most this often, unless asked for by the admin or new TMDB IDs
+	providersEvery = 10 * time.Minute
 )
 
 // providersPause is the wait between Seerr calls, so a first run over a whole library doesn't hammer Seerr (or TMDB
@@ -71,7 +75,8 @@ func SaveSubscriptionTable(table subscriptions.Table) error {
 		return err
 	} else if raw != nil {
 		if prices, err = subscriptions.ParsePrices(raw); err != nil {
-			prices = subscriptions.Prices{} // an unreadable file is replaced by the table being saved
+			// Its other regions' tables would be lost: leave it to be put right by hand
+			return errors.New("config/subscription_prices.json isn't valid (" + err.Error() + "): put it right or delete it, then save again.")
 		}
 	}
 	raw, err := json.MarshalIndent(prices.With(table), "", "    ")
@@ -121,8 +126,13 @@ func parseWatchProviders(body []byte, region string) ([]files.WatchProvider, err
 func seerrWatchProviders(seerr models.SeerrConfig, kind string, tmdbID int, region string, now time.Time) (files.WatchProviders, error) {
 	entry := files.WatchProviders{Checked: now.Unix(), Region: region, Providers: []files.WatchProvider{}}
 	body, err := seerrGet(seerr, kind+"/"+strconv.Itoa(tmdbID), nil)
-	if errors.Is(err, errSeerrNotFound) {
+	var status *seerrStatusError
+	if errors.As(err, &status) && status.notFound() {
 		return entry, nil // TMDB doesn't know it: on no service
+	} else if errors.As(err, &status) && status.seerr {
+		// Seerr's own error for this title: kept as failed, so it doesn't hold up the titles after it
+		entry.Failed = true
+		return entry, err
 	} else if err != nil {
 		return entry, err
 	}
@@ -143,17 +153,28 @@ type providerWant struct {
 func (w providerWant) key() string { return files.WatchProvidersKey(w.kind, w.tmdb) }
 
 // titleWant is an analysis title's lookup, and whether its TMDB ID is known (false: its metadata hasn't been
-// fetched with its GUIDs yet). A title known to have no TMDB ID has tmdb 0.
+// fetched with its GUIDs yet). A title known to have no TMDB ID has tmdb 0, as does one gone from Plex before its
+// GUIDs were read (Plex can't be asked for them any more).
 func titleWant(metadata map[string]models.PlexMetadata, title analysis.Title) (providerWant, bool) {
-	entry, _, ok := TitleMetadata(metadata, title)
-	if !ok || !entry.IDs {
-		return providerWant{}, false
-	}
 	kind := "tv"
 	if title.Type == "movie" {
 		kind = "movie"
 	}
-	return providerWant{kind, entry.TMDB}, true
+	entry, _, ok := TitleMetadata(metadata, title)
+	switch {
+	case ok && entry.IDs:
+		return providerWant{kind, entry.TMDB}, true
+	case ok && entry.Missing:
+		return providerWant{kind, 0}, true
+	case ok:
+		return providerWant{}, false
+	}
+	for _, key := range title.Keys {
+		if e, found := metadata[files.MetadataKey(key.Server, key.RatingKey)]; found && e.Missing {
+			return providerWant{kind, 0}, true // a key Plex has never known
+		}
+	}
+	return providerWant{}, false
 }
 
 // providerWants are the played titles to look up, each once, most played (by accounts) first.
@@ -189,9 +210,10 @@ func providerWants(a analysis.Analysis, metadata map[string]models.PlexMetadata)
 }
 
 // providersStale reports whether a title should be looked up (again): never looked up, looked up for another
-// region, or looked up providersMaxAge ago.
+// region, looked up providersMaxAge ago, or Seerr failed for it providersRetry ago.
 func providersStale(entry files.WatchProviders, cached bool, region string, now time.Time) bool {
-	return !cached || entry.Region != region || now.Sub(time.Unix(entry.Checked, 0)) >= providersMaxAge
+	age := now.Sub(time.Unix(entry.Checked, 0))
+	return !cached || entry.Region != region || age >= providersMaxAge || (entry.Failed && age >= providersRetry)
 }
 
 // refreshWatchProviders looks up the wanted titles that are stale, saving as it goes. It stops after
@@ -208,6 +230,9 @@ func refreshWatchProviders(wants []providerWant, lookup func(providerWant, time.
 		}
 		fresh, err := lookup(want, now())
 		time.Sleep(providersPause)
+		if fresh.Failed {
+			batch[want.key()] = fresh // asked again after providersRetry, and passed over until then
+		}
 		if err != nil {
 			if failures++; failures >= providersMaxFailures {
 				log.Println("Failed to look up where titles stream in Seerr, stopping until the next refresh. Error: " + err.Error())
@@ -233,16 +258,21 @@ var providersRefresh struct {
 	sync.Mutex
 	running bool
 	pending bool
+	started time.Time
 }
 
 // RefreshWatchProvidersInBackground looks up where the played titles stream, for those not looked up yet (or long
-// ago), without holding up the caller. It does nothing unless the subscription figures and Seerr are on.
-func RefreshWatchProvidersInBackground(config models.WrapperrConfig) {
+// ago), without holding up the caller. It does nothing unless the subscription figures and Seerr are on, and starts
+// a run at most every providersEvery unless forced (the admin's page, new TMDB IDs).
+func RefreshWatchProvidersInBackground(config models.WrapperrConfig, force bool) {
 	if !config.SubscriptionsEnabled || !config.SeerrConfig.SeerrEnabled {
 		return
 	}
 	providersRefresh.Lock()
 	defer providersRefresh.Unlock()
+	if !force && !providersRefresh.running && time.Since(providersRefresh.started) < providersEvery {
+		return
+	}
 	providersRefresh.pending = true
 	if providersRefresh.running {
 		return
@@ -256,7 +286,7 @@ func RefreshWatchProvidersInBackground(config models.WrapperrConfig) {
 				providersRefresh.Unlock()
 				return
 			}
-			providersRefresh.pending = false
+			providersRefresh.pending, providersRefresh.started = false, time.Now()
 			providersRefresh.Unlock()
 			lookUpWatchProviders()
 		}
@@ -313,7 +343,8 @@ type SubscriptionState struct {
 	HasTable bool // there are prices for the region
 	Figures  map[int]subscriptions.Figure
 	Unpriced []subscriptions.Unpriced
-	// Played titles: with a TMDB ID, looked up (of those), without a TMDB ID, and not known yet (no metadata)
+	// Played titles (the analysis' titles): all of them, those looked up in Seerr, those without a TMDB ID (on no
+	// service), and those with no Plex metadata yet (not known)
 	Titles, LookedUp, NoTMDB, NoMetadata int
 }
 
@@ -400,6 +431,7 @@ func subscriptionState(a analysis.Analysis, metadata map[string]models.PlexMetad
 	var seen [][]subscriptions.Provider
 	counted := map[providerWant]bool{}
 	for t := range played {
+		state.Titles++
 		want, ok := titleWant(metadata, a.Titles[t])
 		switch {
 		case !ok:
@@ -410,23 +442,17 @@ func subscriptionState(a analysis.Analysis, metadata map[string]models.PlexMetad
 			lookups[t] = known{nil, subscriptions.Known} // no TMDB ID: on no service, as far as can be told
 			continue
 		}
-		first := !counted[want]
-		counted[want] = true
-		if first {
-			state.Titles++
-		}
 		entry, ok := providers[want.key()]
-		if !ok || entry.Region != region {
+		if !ok || entry.Region != region || entry.Failed {
 			continue // not looked up yet
 		}
-		if first {
-			state.LookedUp++
-		}
+		state.LookedUp++
 		list := make([]subscriptions.Provider, 0, len(entry.Providers))
 		for _, p := range entry.Providers {
 			list = append(list, subscriptions.Provider{ID: p.ID, Name: p.Name})
 		}
-		if first {
+		if !counted[want] { // a title on two servers is one title to the unpriced list
+			counted[want] = true
 			seen = append(seen, list)
 		}
 		lookups[t] = known{resolver.Services(list), subscriptions.Known}
@@ -450,10 +476,16 @@ func Shown(figure subscriptions.Figure) bool {
 	return figure.Ready && math.Round(figure.Total) >= 1
 }
 
-// UserSubscriptions is an account's figure for its pages, or nil when the figures are off, the region has no prices,
-// or the figure isn't ready to show.
+// SubscriptionsShown reports whether accounts are shown their figures: the figures are on, and Plex Auth is (without
+// it, anyone could ask for anyone's by username).
+func SubscriptionsShown(config models.WrapperrConfig) bool {
+	return config.SubscriptionsEnabled && config.PlexAuth
+}
+
+// UserSubscriptions is an account's figure for its pages, or nil when the figures aren't shown (SubscriptionsShown),
+// the region has no prices, or the figure isn't ready to show.
 func UserSubscriptions(userID int, config models.WrapperrConfig, a *analysis.Analysis) *models.WrapperrSubscriptions {
-	if !config.SubscriptionsEnabled {
+	if !SubscriptionsShown(config) {
 		return nil
 	}
 	state, err := Subscriptions(config, a)

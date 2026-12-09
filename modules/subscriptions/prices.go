@@ -139,6 +139,9 @@ func (t Table) Validate() error {
 			return errors.New("A source can be at most 500 characters.")
 		}
 	}
+	if len(t.Services) == 0 {
+		return errors.New("A table needs at least one service.")
+	}
 	if len(t.Services) > maxServices {
 		return errors.New("A table can have at most " + strconv.Itoa(maxServices) + " services.")
 	}
@@ -152,10 +155,11 @@ func (t Table) Validate() error {
 		if name == "" || len(name) > maxText || len(service.Plan) > maxText {
 			return errors.New("Every service needs a name, of at most " + strconv.Itoa(maxText) + " characters.")
 		}
-		if names[strings.ToLower(name)] {
+		// Names are matched as the resolver matches them ("Disney+" and "Disney Plus" are one)
+		if names[normal(name)] {
 			return errors.New(name + " is in the table twice.")
 		}
-		names[strings.ToLower(name)] = true
+		names[normal(name)] = true
 		if math.IsNaN(service.Monthly) || service.Monthly <= 0 || service.Monthly > maxMonthly {
 			return errors.New(name + " needs a monthly price above 0 and at most " + strconv.Itoa(maxMonthly) + ".")
 		}

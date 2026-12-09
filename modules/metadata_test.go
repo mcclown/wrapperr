@@ -123,9 +123,14 @@ func TestMetadataStale(t *testing.T) {
 		{"known before, missing a day on", models.PlexMetadata{MediaType: "movie", Missing: true, Checked: checked}, true, 0, true},
 	}
 	for _, c := range cases {
-		if got := metadataStale(c.entry, c.cached, c.lastPlay, now); got != c.want {
+		if got := metadataStale(c.entry, c.cached, c.lastPlay, now, true); got != c.want {
 			t.Errorf("%s: stale %v, want %v", c.name, got, c.want)
 		}
+	}
+	// With the subscription figures off, the TMDB IDs aren't wanted: no fetch for them alone
+	old := models.PlexMetadata{MediaType: "movie", Checked: checked}
+	if metadataStale(old, true, now.Unix(), now, false) {
+		t.Error("fetched again for its GUIDs with the subscription figures off")
 	}
 }
 

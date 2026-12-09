@@ -160,6 +160,68 @@ type Plunder struct {
 	Uncovered int              `json:"uncovered"`
 }
 
+// WithPlunder is a voyage document with the year's plunder added (the document itself is left as it is). It is put
+// in after the voyage is built, as the figure changes more often than the voyage: PlunderBefore days before the last
+// day, or the nearest day clear of the other sightings and the easter eggs (later first, then earlier, two weeks
+// either way), so its card is read before the captain's log comes up.
+func WithPlunder(doc Document, plunder *Plunder) Document {
+	if plunder == nil || len(doc.Voyages) == 0 {
+		return doc
+	}
+	v := doc.Voyages[0]
+	want := max(doc.LastDay-PlunderBefore, 0)
+	clearOf := func(day int) bool {
+		for _, c := range v.Creatures {
+			at := c.Day
+			if c.At != nil {
+				at = *c.At
+			}
+			gap := clearDays[0]
+			if c.Tier == "cine" {
+				gap = clearDays[1]
+			}
+			if abs(day-at) < gap {
+				return false
+			}
+		}
+		for _, egg := range doc.Eggs {
+			if d, ok := egg["day"].(int); ok && d <= doc.LastDay && abs(day-d) < eggClear[false] {
+				return false
+			}
+		}
+		return true
+	}
+	at := want
+	for _, move := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14} {
+		if day := want + move; day >= 0 && day <= doc.LastDay && clearOf(day) {
+			at = day
+			break
+		}
+	}
+	c := Creature{Kind: "plunder", Day: want, N: float64(plunder.Total), Tier: "loud", Plunder: plunder}
+	if at != want {
+		c.At = &at
+	}
+	creatures := make([]Creature, 0, len(v.Creatures)+1)
+	placed := false
+	for _, o := range v.Creatures {
+		oat := o.Day
+		if o.At != nil {
+			oat = *o.At
+		}
+		if !placed && oat > at {
+			creatures, placed = append(creatures, c), true
+		}
+		creatures = append(creatures, o)
+	}
+	if !placed {
+		creatures = append(creatures, c)
+	}
+	v.Creatures = creatures
+	doc.Voyages = append([]Voyage{v}, doc.Voyages[1:]...)
+	return doc
+}
+
 // PlunderService is a service and the months it would have taken.
 type PlunderService struct {
 	Name   string `json:"name"`
@@ -207,8 +269,6 @@ type Input struct {
 	Fleet *Fleet
 	// Requests are everyone's Seerr requests in the period (nil without Seerr)
 	Requests []Request
-	// Plunder is the account's subscription figure, nil without one
-	Plunder *Plunder
 }
 
 // row is one of the account's sessions
@@ -340,22 +400,14 @@ func Build(in Input) (Document, []Image, error) {
 		}
 	}
 
-	// The year's plunder sits near the end of the voyage: PlunderBefore days before its last day (or the nearest clear
-	// day), so its card is read before the captain's log comes up
-	withPlunder := func(found []Creature) []Creature {
-		if in.Plunder == nil {
-			return found
-		}
-		return append(found, Creature{Kind: "plunder", Day: max(lastDay-PlunderBefore, 0), N: float64(in.Plunder.Total), Tier: "loud", Plunder: in.Plunder})
-	}
-	achieved := withPlunder(achieve(sc.found, in.UserID, fleet, rules))
+	achieved := achieve(sc.found, in.UserID, fleet, rules)
 	creatures := spaceOut(achieved, lastDay, eggDays)
 	if hasKind(achieved, "narwhal") && !hasKind(creatures, "narwhal") {
 		// No room for the narwhal after its achievement: lay the voyage out again without it, so the shot it held
 		// goes back to the next rarest sighting
 		without := rules
 		without.Narwhal = 0
-		creatures = spaceOut(withPlunder(achieve(sc.found, in.UserID, fleet, without)), lastDay, eggDays)
+		creatures = spaceOut(achieve(sc.found, in.UserID, fleet, without), lastDay, eggDays)
 	}
 	marks = pick(marks, isMovie)
 

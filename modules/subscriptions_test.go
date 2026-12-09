@@ -54,6 +54,12 @@ func TestSeerrWatchProviders(t *testing.T) {
 		case "/api/v1/tv/1":
 			w.WriteHeader(http.StatusNotFound)
 			w.Write([]byte(`{"message":"Unable to retrieve series."}`))
+		case "/api/v1/tv/3": // a proxy's page, not Seerr's answer
+			w.WriteHeader(http.StatusNotFound)
+			w.Write([]byte(`404 page not found`))
+		case "/api/v1/tv/4": // Seerr's own error for one title
+			w.WriteHeader(http.StatusInternalServerError)
+			w.Write([]byte(`{"message":"Unable to retrieve series."}`))
 		default:
 			w.WriteHeader(http.StatusInternalServerError)
 		}
@@ -70,10 +76,16 @@ func TestSeerrWatchProviders(t *testing.T) {
 	if err != nil || gone.Found || len(gone.Providers) != 0 {
 		t.Errorf("a title TMDB doesn't know should be on no service: %+v %v", gone, err)
 	}
-	if _, err := seerrWatchProviders(config, "tv", 2, "AU", now); err == nil {
-		t.Error("a server error should be an error")
+	if failed, err := seerrWatchProviders(config, "tv", 2, "AU", now); err == nil || failed.Failed {
+		t.Errorf("a server error that isn't Seerr's should be an error, not kept: %+v %v", failed, err)
 	}
-	want := []string{"GET /api/v1/movie/550", "GET /api/v1/tv/1", "GET /api/v1/tv/2"}
+	if proxied, err := seerrWatchProviders(config, "tv", 3, "AU", now); err == nil || proxied.Failed || proxied.Found {
+		t.Errorf("a proxy's 404 should be an error, not 'on no service': %+v %v", proxied, err)
+	}
+	if failed, err := seerrWatchProviders(config, "tv", 4, "AU", now); err == nil || !failed.Failed {
+		t.Errorf("Seerr's error for a title should be kept as failed: %+v %v", failed, err)
+	}
+	want := []string{"GET /api/v1/movie/550", "GET /api/v1/tv/1", "GET /api/v1/tv/2", "GET /api/v1/tv/3", "GET /api/v1/tv/4"}
 	if !reflect.DeepEqual(paths, want) {
 		t.Errorf("asked %v, want %v (GET only)", paths, want)
 	}
@@ -96,6 +108,8 @@ func TestProvidersStale(t *testing.T) {
 		{"29 days ago", entry(29*day, "AU"), true, false},
 		{"30 days ago", entry(30*day, "AU"), true, true},
 		{"for another region", entry(60, "NZ"), true, true},
+		{"failed an hour ago", files.WatchProviders{Checked: now.Unix() - 3600, Region: "AU", Failed: true}, true, false},
+		{"failed a day ago", files.WatchProviders{Checked: now.Unix() - day, Region: "AU", Failed: true}, true, true},
 	}
 	for _, c := range cases {
 		if got := providersStale(c.entry, c.cached, "AU", now); got != c.stale {
@@ -135,8 +149,25 @@ func TestRefreshWatchProviders(t *testing.T) {
 		asked = append(asked, w.key())
 		return files.WatchProviders{}, errors.New("down")
 	}, "AU", map[string]files.WatchProviders{}, save, now)
-	if fetched != 0 || len(asked) != providersMaxFailures {
-		t.Errorf("after failures: fetched %d, asked %v", fetched, asked)
+	if fetched != 0 || len(asked) != providersMaxFailures || len(stored) != 0 {
+		t.Errorf("after failures: fetched %d, asked %v, stored %v", fetched, asked, stored)
+	}
+
+	// Seerr failing for the first titles only: they are kept as failed, so the next run gets past them
+	failing := map[string]bool{"movie:1": true, "movie:2": true, "tv:3": true}
+	lookup := func(w providerWant, at time.Time) (files.WatchProviders, error) {
+		if failing[w.key()] {
+			return files.WatchProviders{Checked: at.Unix(), Region: "AU", Failed: true}, errors.New("Seerr's error")
+		}
+		return files.WatchProviders{Checked: at.Unix(), Region: "AU", Found: true}, nil
+	}
+	refreshWatchProviders(wants, lookup, "AU", map[string]files.WatchProviders{}, save, now)
+	if len(stored) != 3 || !stored["tv:3"].Failed {
+		t.Fatalf("failed titles kept: %v", stored)
+	}
+	fetched, _ = refreshWatchProviders(wants, lookup, "AU", stored, save, now)
+	if fetched != 3 {
+		t.Errorf("the run after: fetched %d, want the 3 past the failed ones", fetched)
 	}
 }
 
@@ -163,6 +194,7 @@ func TestSubscriptionStateFromPlays(t *testing.T) {
 		episode(1, 30, 32, at(2, 3)),        // and February
 		film(1, 12, at(2, 4)),               // no TMDB ID: on no service
 		film(1, 13, at(2, 5)),               // no metadata yet: not known
+		film(1, 16, at(2, 6)),               // gone from Plex before its GUIDs were read: on no service
 		film(1, 14, at(3, 1)),               // on a service with no price only
 		film(2, 11, at(3, 9)),               // someone else's
 		film(1, 15, int(end.Unix())+3600),   // after the period
@@ -179,6 +211,7 @@ func TestSubscriptionStateFromPlays(t *testing.T) {
 		files.MetadataKey("s1", 30): meta("show", 130),
 		files.MetadataKey("s1", 12): meta("movie", 0),
 		files.MetadataKey("s1", 14): meta("movie", 114),
+		files.MetadataKey("s1", 16): {MediaType: "movie", Missing: true, Checked: 1},
 	}
 	found := func(providers ...files.WatchProvider) files.WatchProviders {
 		return files.WatchProviders{Checked: 1, Region: "AU", Found: true, Providers: providers}
@@ -202,13 +235,13 @@ func TestSubscriptionStateFromPlays(t *testing.T) {
 	if !reflect.DeepEqual(f.Months, wantMonths) {
 		t.Errorf("months: %+v", f.Months)
 	}
-	if f.Total != 38.98 || f.Titles != 5 || f.Covered != 2 || f.Uncovered != 2 || f.Unknown != 1 || !f.Ready {
+	if f.Total != 38.98 || f.Titles != 6 || f.Covered != 2 || f.Uncovered != 3 || f.Unknown != 1 || !f.Ready {
 		t.Errorf("figure: %+v", f)
 	}
 	if other := state.Figures[2]; other.Total != 20.99 || len(other.Months) != 1 || other.Months[0].Month != "2026-03" {
 		t.Errorf("the other account: %+v", other)
 	}
-	if state.Titles != 3 || state.LookedUp != 3 || state.NoTMDB != 1 || state.NoMetadata != 1 {
+	if state.Titles != 6 || state.LookedUp != 3 || state.NoTMDB != 2 || state.NoMetadata != 1 {
 		t.Errorf("progress: %+v", state)
 	}
 	wantUnpriced := []subscriptions.Unpriced{{Name: "HBO Max", IDs: []int{1899}, Titles: 1}}
@@ -217,5 +250,12 @@ func TestSubscriptionStateFromPlays(t *testing.T) {
 	}
 	if !Shown(f) || Shown(subscriptions.Figure{Ready: true, Total: 0.4}) || Shown(subscriptions.Figure{Total: 50}) {
 		t.Error("Shown")
+	}
+	// Without Plex Auth anyone could ask for anyone's figure by username: none is shown
+	if SubscriptionsShown(models.WrapperrConfig{SubscriptionsEnabled: true}) || !SubscriptionsShown(models.WrapperrConfig{SubscriptionsEnabled: true, PlexAuth: true}) {
+		t.Error("SubscriptionsShown")
+	}
+	if UserSubscriptions(1, models.WrapperrConfig{SubscriptionsEnabled: true}, &a) != nil {
+		t.Error("a figure without Plex Auth")
 	}
 }

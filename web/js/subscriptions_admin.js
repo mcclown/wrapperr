@@ -3,6 +3,8 @@
 // HTML.
 
 var subs = null;
+// Whether the price table has been changed since it was shown: only then is it saved
+var subs_edited = false;
 
 function loadAdminPage() {
     var setup = document.getElementById('setup');
@@ -77,6 +79,10 @@ function subs_services(services) {
 function show_subs() {
     var box = document.getElementById('subs_report');
     box.innerHTML = '';
+    subs_edited = false;
+    box.oninput = function(event) {
+        if (event.target.id !== 'subs_enabled' && event.target.id !== 'subs_region') subs_edited = true;
+    };
 
     // The settings
     var settings = subs_el('div', 'subs-settings');
@@ -101,6 +107,9 @@ function show_subs() {
     box.appendChild(settings);
 
     var notes = subs_el('ul', 'visits-totals');
+    if (!subs.plex_auth) {
+        notes.appendChild(subs_el('li', 'subs-warn', 'Plex Auth is off: users are only shown their figure when they sign in with Plex.'));
+    }
     if (!subs.seerr_enabled) {
         notes.appendChild(subs_el('li', 'subs-warn', 'Seerr is off: where titles stream is looked up in Seerr, so nothing can be looked up until it is on.'));
     }
@@ -113,9 +122,9 @@ function show_subs() {
     box.appendChild(notes);
 
     // How far the lookups have got
-    var progress = subs.looked_up + ' of ' + subs.titles + ' played titles looked up in Seerr';
+    var progress = 'Of ' + subs.titles + ' played titles, ' + subs.looked_up + ' have been looked up in Seerr';
     if (subs.looking_up) progress += ' (looking up more now, a few a second)';
-    progress += '. ' + subs.no_tmdb + ' have no TMDB ID in Plex (counted as on no service), and ' + subs.no_metadata + ' have no Plex metadata yet.';
+    progress += ', ' + subs.no_tmdb + ' have no TMDB ID in Plex (counted as on no service), and ' + subs.no_metadata + ' have no Plex metadata yet.';
     box.appendChild(subs_el('p', 'visits-note', progress));
 
     // The figures
@@ -166,12 +175,13 @@ function show_subs() {
             var item = subs_el('li', '', u.name + ' (provider ' + u.ids.join(', ') + '): ' + u.titles + (u.titles === 1 ? ' title ' : ' titles '));
             var add = subs_el('button', 'subs-small', 'Add');
             add.type = 'button';
-            add.onclick = function() { subs_add_row({ name: u.name, plan: '', monthly: '', providers: u.ids }); };
+            add.onclick = function() { subs_edited = true; subs_add_row({ name: u.name, plan: '', monthly: '', providers: u.ids }); };
             var free = subs_el('button', 'subs-small', 'Mark free');
             free.type = 'button';
             free.onclick = function() {
                 var field = document.getElementById('subs_free');
                 field.value = (field.value ? field.value + ', ' : '') + u.ids.join(', ');
+                subs_edited = true;
             };
             item.appendChild(add);
             item.appendChild(free);
@@ -210,7 +220,7 @@ function show_subs() {
 
     var add_row = subs_el('button', 'form-control btn subs-button', 'Add a service');
     add_row.type = 'button';
-    add_row.onclick = function() { subs_add_row({ name: '', plan: '', monthly: '', providers: [] }); };
+    add_row.onclick = function() { subs_edited = true; subs_add_row({ name: '', plan: '', monthly: '', providers: [] }); };
     box.appendChild(add_row);
 
     var free_label = subs_el('label', '', 'Free provider IDs (never counted, never listed as missing a price): ');
@@ -260,7 +270,7 @@ function subs_add_row(service) {
     var td = subs_el('td');
     var remove = subs_el('button', 'subs-small', 'Remove');
     remove.type = 'button';
-    remove.onclick = function() { row.parentNode.removeChild(row); };
+    remove.onclick = function() { subs_edited = true; row.parentNode.removeChild(row); };
     td.appendChild(remove);
     row.appendChild(td);
     table.appendChild(row);
@@ -296,8 +306,9 @@ function subs_save() {
         free: free,
     };
     var request = { enabled: document.getElementById('subs_enabled').checked, region: table.region };
-    // A new region keeps its own prices: the table shown is the old region's, so it isn't saved under the new one
-    if (table.region === subs.region) request.table = table;
+    // The table is saved only when changed (so the built-in prices stay in use until then), and never under a new
+    // region: the table shown is the old region's
+    if (subs_edited && table.region === subs.region) request.table = table;
     subs_status('Saving...', false);
     subs_call('set/subscriptions', request);
 }

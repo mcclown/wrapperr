@@ -43,13 +43,30 @@ func exactCover(titles [][]int, prices []float64, candidates []int) []int {
 	for i, s := range candidates {
 		bit[s] = uint(i)
 	}
-	needs := make([]uint32, 0, len(titles))
+	// Each title as the services it needs one of; titles needing the same are one, and one whose services include
+	// all of another's is covered whenever that one is
+	seenMask := map[uint32]bool{}
+	var masks []uint32
 	for _, services := range titles {
 		var mask uint32
 		for _, s := range services {
 			mask |= 1 << bit[s]
 		}
-		if mask != 0 {
+		if mask != 0 && !seenMask[mask] {
+			seenMask[mask] = true
+			masks = append(masks, mask)
+		}
+	}
+	needs := make([]uint32, 0, len(masks))
+	for _, mask := range masks {
+		implied := false
+		for _, other := range masks {
+			if other != mask && other&mask == other {
+				implied = true
+				break
+			}
+		}
+		if !implied {
 			needs = append(needs, mask)
 		}
 	}

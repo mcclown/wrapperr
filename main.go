@@ -147,7 +147,7 @@ func main() {
 	files.LoadVisits(visitsFrom, config.PlexAuth)
 
 	// Subscription figures: look up where played titles stream that haven't been yet (when they are on)
-	modules.RefreshWatchProvidersInBackground(config)
+	modules.RefreshWatchProvidersInBackground(config, true)
 
 	// Initialize Router
 	router := initRouter(config)

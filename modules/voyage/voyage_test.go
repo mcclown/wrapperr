@@ -308,9 +308,17 @@ func TestPlunder(t *testing.T) {
 		s.play(1, "sailor", 0, day, 101+day, 30)
 	}
 	plunder := &Plunder{Currency: "$", Total: 123, Services: []PlunderService{{Name: "Stan", Months: 2}}, Uncovered: 1}
-	doc, _, err := Build(Input{Analysis: s.a, UserID: 1, Generated: time.Unix(0, 0), Plunder: plunder})
+	built, _, err := Build(Input{Analysis: s.a, UserID: 1, Generated: time.Unix(0, 0)})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(creatures(built)["plunder"]) != 0 {
+		t.Fatal("a plunder in the built voyage")
+	}
+	before := len(built.Voyages[0].Creatures)
+	doc := WithPlunder(built, plunder)
+	if len(built.Voyages[0].Creatures) != before {
+		t.Fatal("WithPlunder changed the built document")
 	}
 	found := creatures(doc)["plunder"]
 	if len(found) != 1 || found[0].T != nil || found[0].N != 123 || found[0].Tier != "loud" || found[0].Plunder != plunder {
@@ -327,8 +335,16 @@ func TestPlunder(t *testing.T) {
 	if raw, _ := json.Marshal(found[0]); !strings.Contains(string(raw), `"plunder":{"currency":"$","total":123,"services":[{"name":"Stan","months":2}],"uncovered":1}`) {
 		t.Errorf("plunder as JSON: %s", raw)
 	}
-	none, _, _ := Build(Input{Analysis: s.a, UserID: 1, Generated: time.Unix(0, 0)})
-	if len(creatures(none)["plunder"]) != 0 {
+	if none := WithPlunder(built, nil); len(creatures(none)["plunder"]) != 0 {
 		t.Error("a plunder without a figure")
+	}
+	// Kept clear of a sighting on its day, and in order among them
+	crowded := built
+	v := crowded.Voyages[0]
+	v.Creatures = []Creature{{Kind: "line", Day: doc.LastDay - PlunderBefore, Tier: "cine"}}
+	crowded.Voyages = []Voyage{v}
+	moved := WithPlunder(crowded, plunder).Voyages[0].Creatures
+	if len(moved) != 2 || moved[1].Kind != "plunder" || moved[1].At == nil || *moved[1].At != doc.LastDay-PlunderBefore+3 {
+		t.Errorf("crowded: %+v", moved)
 	}
 }

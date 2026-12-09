@@ -33,11 +33,14 @@ type WatchProvider struct {
 }
 
 // WatchProviders is what Seerr said of a title: when it was asked, for which region, whether it knew the title, and
-// the subscription ("flatrate") providers it streams on there. Library details only, nothing about who watched.
+// the subscription ("flatrate") providers it streams on there. Failed is Seerr answering with an error for the
+// title, which is asked again sooner and meanwhile counts as not looked up. Library details only, nothing about
+// who watched.
 type WatchProviders struct {
 	Checked   int64           `json:"checked"` // Unix seconds
 	Region    string          `json:"region"`
 	Found     bool            `json:"found"`
+	Failed    bool            `json:"failed,omitempty"`
 	Providers []WatchProvider `json:"providers"`
 }
 

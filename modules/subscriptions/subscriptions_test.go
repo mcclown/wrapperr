@@ -129,6 +129,15 @@ func TestDefaultPricesValid(t *testing.T) {
 	if bad.Validate() == nil {
 		t.Error("a provider under two services passed")
 	}
+	bad.Services = append([]Service{}, table.Services...)
+	bad.Services = append(bad.Services, Service{Name: "Disney Plus", Monthly: 5, Providers: []int{99999}})
+	if bad.Validate() == nil {
+		t.Error("\"Disney Plus\" beside \"Disney+\" passed")
+	}
+	bad.Services = nil
+	if bad.Validate() == nil {
+		t.Error("a table with no services passed")
+	}
 }
 
 func TestComputeMonths(t *testing.T) {

@@ -58,7 +58,7 @@ func GetWrapperStatistics(user_name string, user_friendlyname string, user_id in
 			return wrapperrReply, cachingComplete, errors.New("Failed to save new cache file for " + user_name + " (" + strconv.Itoa(user_id) + ").")
 		}
 		RefreshMetadataInBackground(wrapperr_data, config.TautulliConfig)
-		RefreshWatchProvidersInBackground(config)
+		RefreshWatchProvidersInBackground(config, false)
 	}
 
 	// If caching mode is in use, stop the process here and return the result to the user

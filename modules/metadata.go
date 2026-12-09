@@ -30,6 +30,12 @@ const (
 	metadataMaxFailures = 3
 )
 
+// metadataNeedsIDs reports whether the TMDB IDs are wanted: only for the subscription figures
+var metadataNeedsIDs = func() bool {
+	config, err := files.GetConfig()
+	return err == nil && config.SubscriptionsEnabled
+}
+
 // metadataPause is the wait between get_metadata calls, so a first run doesn't hammer Tautulli
 var metadataPause = 50 * time.Millisecond
 
@@ -63,7 +69,9 @@ func metadataWants(days []models.WrapperrDay) map[metadataWant]int64 {
 }
 
 // metadataStale reports whether a title's metadata should be fetched (again).
-func metadataStale(entry models.PlexMetadata, cached bool, lastPlay int64, now time.Time) bool {
+// needIDs: the TMDB IDs are wanted (the subscription figures are on), so a title fetched before they were kept is
+// fetched once more.
+func metadataStale(entry models.PlexMetadata, cached bool, lastPlay int64, now time.Time, needIDs bool) bool {
 	checked := time.Unix(entry.Checked, 0)
 	switch {
 	case !cached:
@@ -74,7 +82,7 @@ func metadataStale(entry models.PlexMetadata, cached bool, lastPlay int64, now t
 		return now.Sub(checked) >= metadataMissingRetry
 	case now.Sub(checked) >= metadataMaxAge:
 		return true
-	case !entry.IDs:
+	case needIDs && !entry.IDs:
 		return true // fetched before the GUIDs were kept: once more, for the TMDB ID
 	case entry.MediaType == "show":
 		return lastPlay > entry.Checked && now.Sub(checked) >= metadataShowRecheck
@@ -178,6 +186,7 @@ func refreshMetadata(wants map[metadataWant]int64, servers []models.TautulliConf
 	batch := map[string]models.PlexMetadata{}
 	failures := map[string]int{}
 	lastSave := time.Now()
+	needIDs := metadataNeedsIDs()
 	for want, lastPlay := range wants {
 		server, ok := byHash[want.server]
 		if !ok || failures[want.server] >= metadataMaxFailures {
@@ -185,7 +194,7 @@ func refreshMetadata(wants map[metadataWant]int64, servers []models.TautulliConf
 		}
 		key := files.MetadataKey(want.server, want.ratingKey)
 		entry, ok := cached[key]
-		if !metadataStale(entry, ok, lastPlay, now) {
+		if !metadataStale(entry, ok, lastPlay, now, needIDs) {
 			continue
 		}
 		fresh, _, err := tautulliMetadata(server, want.ratingKey, now)
@@ -262,7 +271,7 @@ func RefreshMetadataInBackground(days []models.WrapperrDay, servers []models.Tau
 				log.Println("Fetched Plex metadata for " + strconv.Itoa(fetched) + " titles in " + time.Since(start).Round(time.Second).String() + ".")
 				// New TMDB IDs: look up where those titles stream, when the subscription figures are on
 				if config, err := files.GetConfig(); err == nil {
-					RefreshWatchProvidersInBackground(config)
+					RefreshWatchProvidersInBackground(config, true)
 				}
 			}
 		}
