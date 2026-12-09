@@ -106,13 +106,17 @@ should try it again. Only the titles with the most hours have `art`.
 | `midnight` | the midnight watch: 30+ nights with a play finished (90% in) from 02:00 to before 05:00, local time | nights | `clock`: the latest finish, in minutes after midnight; `t`: its title; `day`: its night |
 | `sitting` | the longest sitting: watched plays back to back (5 minutes or less apart) adding up to 10+ hours | minutes of play | `t`: the title most of it went to; `day`: the day it began |
 | `narwhal` | holding the server's rarest achievement, when 3 or fewer crews hold it | crews holding it | `what`: that achievement's kind; `day`: the day of that achievement |
+| `oldsalt` | 3+ films from before 1980 watched | old films | `t`: the oldest; `day`: when it was first watched; `of`: the year (1980) |
+| `pearl` | the best-rated title watched an hour or more of, rated 9.5+ by critics and audiences alike, that 2 or fewer others on the server watched (never a title another sighting stands for); `loud` | its audience rating | `score`: its critic rating; `of`: how many others watched it; `day`: its peak day |
+| `albatross` | among the 3 crews with the widest range of genres watched (ties included) | genres | `of`: genres watched on the server at all; `day`: when its last new genre was first watched |
 
 Of the kraken, serpent, whales, first to chart, wrecks and ghost ships there is one per title at most, in that
 order of priority; the twin's, the midnight watch's and the longest sitting's titles can also be one of theirs. The
 first wreck and the first ghost ship met are `cine`; the rest of those are `loud`.
 
-Achievements (whose cards can carry `held`): `whale`, `chart`, `line`, `winds`, `midnight`, `sitting`, and the
-`narwhal` itself. The narwhal can stand for any of them but the line.
+Achievements (whose cards can carry `held`): `whale`, `chart`, `line`, `winds`, `midnight`, `sitting`, `oldsalt`,
+`pearl`, `albatross`, and the `narwhal` itself. The narwhal can stand for any of them but the line and the albatross
+(which goes to a set number of crews).
 
 A voyage has at most 12 crew's-eye shots: past that, its commonest `cine` sightings (by how many crews on the server
 found one of that kind) become `loud`, the narwhal and the rarest keeping theirs.
@@ -151,6 +155,9 @@ apply, and a rule missing from it or out of range takes its default. Saving it r
 | `midnight_pct` | 90 | how far into the title a play must get to count as finished |
 | `sitting_hours` | 10 | the longest sitting's hours of play |
 | `sitting_gap` | 5 | the most minutes from one play stopping to the next starting, in a sitting |
+| `old_salt_films`, `old_salt_before` | 3, 1980 | the old salt's films, and the year they were released before |
+| `pearl_rating`, `pearl_hours`, `pearl_others` | 9.5, 1, 2 | the rare pearl's ratings (critics and audiences alike), hours watched and most others who saw it |
+| `albatross` | 3 | how many crews (ties included) with the widest range of genres get the albatross (0 for none) |
 
 `POST /api/get/voyage-rules` (admin) answers with the rules, their defaults and the report the admin page shows: how
 many crews sailed, who found each kind of sighting (Plex usernames), what the narwhal stands for and each voyage's

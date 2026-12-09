@@ -1,7 +1,8 @@
 # Voyage mockups
 
 A mock becomes a real sighting by moving into a scene module in `../scenes/` (as the midnight watch, the narwhal and
-the longest sitting have: `scenes/achievements.js`, with the shared helpers in `scenes/common.js`). A scene module
+the longest sitting have, in `scenes/achievements.js`, and the old salt, the rare pearl and the albatross, in
+`scenes/meta.js`; the shared helpers are in `scenes/common.js`). A scene module
 default-exports its scenes, each a mock as below plus:
 
 - `kind`: the creature kind it draws; the page builds every sighting of that kind with it.
@@ -15,7 +16,7 @@ Its rule goes in `modules/voyage` and its kind in `CONTRACT.md`.
 ```js
 /* ---- The contract --------------------------------------------------------------------------------------------
  * Each mock/scenes-*.js is an ES module the page imports in mock mode (?mock=<id>, or #mock-<id>). The page loads
- * scenes-example.js, scenes-creatures.js, scenes-seerr.js and scenes-end.js; a missing file is skipped. A file calls
+ * scenes-example.js, scenes-seerr.js and scenes-end.js; a missing file is skipped. A file calls
  * the global registerMock() once per scene:
  *
  * registerMock({

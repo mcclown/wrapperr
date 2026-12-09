@@ -17,12 +17,21 @@ var VOYAGE_RULES = [
       help: "Watched plays back to back adding up to this many hours of play or more." },
     { key: 'sitting_gap', label: 'Longest sitting: minutes between plays, at most', step: 1,
       help: "From one play stopping to the next starting: a longer break ends the sitting." },
+    { key: 'old_salt_films', label: 'Old salt: old films watched', step: 1, help: "How many films from before the year below." },
+    { key: 'old_salt_before', label: 'Old salt: films from before (year)', step: 1, help: "Released before this year." },
+    { key: 'pearl_rating', label: 'Rare pearl: rated at least', step: 0.1,
+      help: "By critics and by audiences alike (Plex's ratings, out of 10)." },
+    { key: 'pearl_hours', label: 'Rare pearl: hours watched, at least', step: 0.5, help: "Of that title." },
+    { key: 'pearl_others', label: 'Rare pearl: other crews who saw it, at most', step: 1, help: "Others on the server who watched it." },
+    { key: 'albatross', label: 'Albatross: the crews with the widest range of genres', step: 1,
+      help: "This many crews (ties included) with the most genres watched get the albatross. 0 turns it off." },
 ];
 
 var VOYAGE_KINDS = {
     kraken: 'Kraken (most episodes of a show in a day)', serpent: 'Sea serpent (most days running with a show)',
     whale: 'Leviathan (a long show seen end to end)', chart: 'First to chart it', narwhal: 'Narwhal (the rarest achievement)',
     midnight: 'Midnight watch', sitting: 'Longest sitting', line: 'Crossing the line (hours at sea)',
+    oldsalt: 'Old salt (old films)', pearl: 'Rare pearl (top rated, few others saw it)', albatross: 'Albatross (the widest range of genres)',
     winds: 'Trade winds (watched every day for weeks)', twin: 'Viewing twin', wreck: 'Wreck (a show left part-way)',
     ghost: 'Ghost ship (nobody else watched it)',
 };
